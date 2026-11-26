@@ -1,0 +1,2116 @@
+// src/screens/AlbumDetailsScreen.tsx
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  TouchableOpacity,
+  Modal,
+  Pressable,
+  ScrollView,
+  Animated,
+  Easing,
+  Platform,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
+import Svg, { Path } from "react-native-svg";
+import { BlurView, BlurTargetView } from "expo-blur";
+import { getColors } from "react-native-image-colors";
+import type { ComponentRef } from "react";
+// -- Components ----------------------------------------------
+import { GlassIconBtn } from "./LibraryPageHeaders";
+import { GlassBG } from "./GlassCard";
+import { ScreenLoader } from "./Loader";
+// -- Hooks + store -------------------------------------------
+import { useTheme } from "../hooks/useTheme";
+import { useMediaStore } from "../stores/mediaStore";
+import { usePlayerStore } from "../stores/playerStore";
+import { useAudioPlayer } from "../hooks/useAudioPlayer";
+import { useArtworkCache } from "../hooks/useArtworkCache";
+import { showToast } from "../utils/toast";
+import {
+  PlayIcon,
+  ShuffleIcon,
+  PinSongIcon,
+  SkipNextIcon,
+} from "../icons/Icons";
+import {
+  getCachedTags,
+  getCachedArtwork,
+  hasCachedTags,
+  readAndCacheTags,
+  setCachedArtwork,
+} from "../services/audioTags/tagService";
+
+// -- Share helpers -------------------------------------------
+import { shareAlbum, shareSong } from "../utils/shareUrl";
+import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
+import { useCatalogVersion } from "../services/api/catalogEvents";
+import {
+  ensureCatalogLoaded,
+  isCatalogLoaded,
+} from "../services/api/remoteCatalog";
+
+const FONT = "sans-serif";
+const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
+const LOSSLESS_ICON = require("../../assets/icons/lossless-icon.png");
+const DIGITAL_MASTER_ICON = require("../../assets/icons/digitalmaster.png");
+const MORE_ICON = require("../../assets/apple/moreicon.png");
+const BACK_ICON = require("../../assets/icons/backicon.png");
+const CREATE_PLAYLIST_ICON = require("../../assets/icons/createplaylisticona.png");
+
+const DEFAULT_GENRE = "Bollywood";
+const DEFAULT_YEAR = "2026";
+
+const PINNED_FILE = (FileSystem.documentDirectory ?? "") + "pinned_songs.json";
+const STORAGE_PLAYLISTS = "@library_playlists";
+
+const UNKNOWN_ALBUM = "Untitled Album";
+const UNKNOWN_ARTIST = "various artists.";
+
+const MIN_BOOT_LOADER_MS = 320;
+const MAX_TAG_WAIT_MS = 3000;
+const MAX_COLOR_WAIT_MS = 1500;
+const EMPTY_SONGS: any[] = [];
+const EMPTY_FAVS: Record<string, boolean> = {};
+
+const HEADER_SCROLL_DISTANCE = 180;
+const HEADER_CONTENT_H = 44;
+
+const IS_ANDROID = Platform.OS === "android";
+
+const POPUP_WIDTH = 160;
+const HAIRLINE = StyleSheet.hairlineWidth;
+
+// -- Song row sizing -----------------------------------------
+const ROW_HEIGHT = 45;
+const SEP_LEFT = 45;
+
+const ShareSvg = ({
+  color = "#fff",
+  size = 18,
+}: {
+  color?: string;
+  size?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"
+      fill={color}
+    />
+  </Svg>
+);
+
+const cleanName = (raw?: string | null, fallback = ""): string => {
+  if (!raw) return fallback;
+  const s = String(raw)
+    .replace(
+      /[\(\[\{<]\s*(from|original|lyrics?|official|video|audio|full|song|music)\b[^\)\]\}>]*[\)\]\}>]/gi,
+      " ",
+    )
+    .replace(/[\(\[\{<]/g, " ")
+    .replace(/[\)\]\}>]/g, " ")
+    .replace(/\bwww\.[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi, " ")
+    .replace(
+      /\b[a-z0-9-]+\.(?:com|net|org|in|co|se|pk|info|me|cc|xyz|live|fm|io|app|tv|club|site|online)\b/gi,
+      " ",
+    )
+    .replace(/[\s_\-��|:@~��]+/g, " ")
+    .trim();
+  return s || fallback;
+};
+
+const isUnknownArtist = (a?: string | null): boolean => {
+  if (!a) return true;
+  return /^<?\s*unknown(\s+artist)?\s*>?$/i.test(a.trim());
+};
+
+const syncArtwork = (
+  song: any,
+  artworkMap: Record<string, string>,
+): string | undefined =>
+  song?.artwork ??
+  song?.artworkUri ??
+  song?.cover ??
+  getCachedArtwork(song.id) ??
+  artworkMap[song.id];
+
+const formatLongDate = (ts: number): string => {
+  const d = new Date(ts);
+  const day = d.getDate();
+  const month = d.toLocaleDateString("en-US", { month: "short" });
+  const year = d.getFullYear();
+  return `${day} ${month} ${year}`;
+};
+
+const formatDurationMinutes = (totalSec: number): string => {
+  if (!totalSec || totalSec <= 0) return "";
+  const mins = Math.ceil(totalSec / 60);
+  if (mins < 1) return "less than 1 minute";
+  return `${mins} minute${mins === 1 ? "" : "s"}`;
+};
+
+const norm = (v: any): string =>
+  String(v ?? "")
+    .trim()
+    .toLowerCase();
+
+const isRemoteUri = (s: any): boolean =>
+  typeof s?.uri === "string" &&
+  (s.uri.startsWith("http://") || s.uri.startsWith("https://"));
+
+// -- Colour helpers ------------------------------------------
+const hexToRgb = (hex: string): { r: number; g: number; b: number } | null => {
+  let h = String(hex ?? "")
+    .trim()
+    .replace("#", "");
+  if (h.length === 3) {
+    h = h
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  }
+  if (h.length < 6) return null;
+  const n = parseInt(h.slice(0, 6), 16);
+  if (Number.isNaN(n)) return null;
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+};
+
+/** Darken the picked colour so white text always stays readable. */
+const toBackgroundColor = (hex?: string | null): string | null => {
+  if (!hex) return null;
+  const rgb = hexToRgb(hex);
+  if (!rgb) return null;
+
+  const lum = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+  const MAX_LUM = 0.3;
+  const factor = (lum > MAX_LUM ? MAX_LUM / lum : 1) * 0.85;
+
+  const r = Math.round(rgb.r * factor);
+  const g = Math.round(rgb.g * factor);
+  const b = Math.round(rgb.b * factor);
+  return `rgb(${r}, ${g}, ${b})`;
+};
+
+const pickColorFromResult = (res: any): string | undefined => {
+  if (!res) return undefined;
+  if (res.platform === "android") {
+    return res.dominant ?? res.vibrant ?? res.average ?? res.darkVibrant;
+  }
+  if (res.platform === "ios") {
+    return res.background ?? res.text ?? res.secondary;
+  }
+  return res.dominant ?? res.vibrant;
+};
+
+const catalogAlbumOfSong = (s: any) =>
+  REMOTE_ALBUMS.find((a) =>
+    a.songs.some(
+      (r) =>
+        String(r.id) === String(s?.id) || String(r.numericId) === String(s?.id),
+    ),
+  );
+
+const findCatalogAlbum = (albumName: string, songIds?: string[]) => {
+  if (songIds && songIds.length > 0) {
+    const set = new Set(songIds.map(String));
+    const hit = REMOTE_ALBUMS.find((a) =>
+      a.songs.some(
+        (s) => set.has(String(s.id)) || set.has(String(s.numericId)),
+      ),
+    );
+    if (hit) return hit;
+  }
+
+  const n = norm(albumName);
+  const byName = REMOTE_ALBUMS.find(
+    (a) =>
+      norm(a.name) === n ||
+      String(a.id) === String(albumName) ||
+      String(a.numericId) === String(albumName),
+  );
+  if (byName) return byName;
+
+  const bySongAlbum = REMOTE_ALBUMS.find((a) =>
+    a.songs.some((s) => norm(s.album) === n),
+  );
+  if (bySongAlbum) return bySongAlbum;
+
+  if (n) {
+    const byContains = REMOTE_ALBUMS.find(
+      (a) => norm(a.name).includes(n) || n.includes(norm(a.name)),
+    );
+    if (byContains) return byContains;
+  }
+
+  return undefined;
+};
+
+const albumKeyOf = (s: any): string => {
+  const raw = isRemoteUri(s)
+    ? (catalogAlbumOfSong(s)?.name ?? s.album)
+    : (getCachedTags(s.id)?.album ?? s.album);
+  return cleanName(raw, UNKNOWN_ALBUM).toLowerCase();
+};
+
+export default function AlbumDetailsScreen() {
+  const nav = useNavigation<any>();
+  const route = useRoute<any>();
+  const insets = useSafeAreaInsets();
+  const theme = useTheme();
+
+  const mounted = useRef(true);
+
+  const catalogVersion = useCatalogVersion();
+  const didStartCatalogRef = useRef(false);
+  const [catalogReady, setCatalogReady] = useState(isCatalogLoaded());
+  useEffect(() => {
+    if (catalogReady) return;
+    if (didStartCatalogRef.current) return;
+    didStartCatalogRef.current = true;
+
+    let cancelled = false;
+    ensureCatalogLoaded().finally(() => {
+      if (!cancelled && mounted.current) setCatalogReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogReady]);
+
+  const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
+  const songListRef = useRef<any>(null);
+
+  const albumName: string = route.params?.albumName ?? UNKNOWN_ALBUM;
+  const routeSongIds: string[] | undefined = route.params?.songIds;
+  const routeArtwork: string | undefined = route.params?.artwork;
+
+  const selectedSongId = String(route.params?.selectedSongId ?? "");
+  const selectedSongNumericId = String(
+    route.params?.selectedSongNumericId ?? "",
+  );
+  const songs = useMediaStore((s) => s.songs ?? EMPTY_SONGS);
+  const favorites = useMediaStore((s) => s.favoritesSong ?? EMPTY_FAVS);
+  const { loadAndPlay } = useAudioPlayer();
+  const { artworkMap } = useArtworkCache(songs);
+  const currentTrack = usePlayerStore((s) => s.currentTrack);
+
+  const [selectedSong, setSelectedSong] = useState<any>(null);
+  const [addToMode, setAddToMode] = useState(false);
+  const [playlists, setPlaylists] = useState<any[]>([]);
+  const [pinnedIds, setPinnedIds] = useState<Record<string, boolean>>({});
+  const pinnedLoaded = useRef(false);
+
+  const [menuVisible, setMenuVisible] = useState(false);
+
+  const [tagVersion, setTagVersion] = useState(0);
+  const requestedRef = useRef<Set<string>>(new Set());
+
+  const [bootMinDone, setBootMinDone] = useState(false);
+  const [tagsLoaded, setTagsLoaded] = useState(false);
+
+  // -- Album colour (picked from artwork) --
+  const [bgColor, setBgColor] = useState<string | null>(null);
+  const [colorReady, setColorReady] = useState(false);
+
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const blurOpacity = scrollY.interpolate({
+    inputRange: [0, 120],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+      }),
+    [scrollY],
+  );
+
+  const menuScale = useRef(new Animated.Value(0.9)).current;
+  const menuOpacity = useRef(new Animated.Value(0)).current;
+  const menuClosing = useRef(false);
+
+  useEffect(() => {
+    if (!menuVisible) return;
+    menuClosing.current = false;
+    menuScale.setValue(0.9);
+    menuOpacity.setValue(0);
+    Animated.parallel([
+      Animated.timing(menuScale, {
+        toValue: 1,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(menuOpacity, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [menuVisible, menuScale, menuOpacity]);
+
+  const closeMenu = useCallback(
+    (after?: () => void) => {
+      if (menuClosing.current) return;
+      menuClosing.current = true;
+      Animated.parallel([
+        Animated.timing(menuScale, {
+          toValue: 0.94,
+          duration: 140,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(menuOpacity, {
+          toValue: 0,
+          duration: 140,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        menuClosing.current = false;
+        setMenuVisible(false);
+        after?.();
+      });
+    },
+    [menuScale, menuOpacity],
+  );
+
+  useEffect(() => {
+    if (MIN_BOOT_LOADER_MS <= 0) {
+      setBootMinDone(true);
+      return;
+    }
+    const t = setTimeout(() => setBootMinDone(true), MIN_BOOT_LOADER_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    Object.keys(artworkMap).forEach((id) => {
+      const uri = artworkMap[id];
+      if (uri) setCachedArtwork(id, uri);
+    });
+  }, [artworkMap]);
+
+  const albumSongs = useMemo(() => {
+    const catalog = findCatalogAlbum(albumName, routeSongIds);
+    const target = cleanName(
+      catalog?.name ?? albumName,
+      UNKNOWN_ALBUM,
+    ).toLowerCase();
+    const isUnknownTarget = target === UNKNOWN_ALBUM.toLowerCase();
+    let list: any[];
+
+    if (routeSongIds && routeSongIds.length > 0) {
+      const idSet = new Set(routeSongIds);
+      list = songs.filter((s: any) => idSet.has(s.id));
+
+      if (!isUnknownTarget) {
+        list = list.filter(
+          (s: any) => !hasCachedTags(s.id) || albumKeyOf(s) === target,
+        );
+      }
+
+      if (list.length === 0 && catalog) {
+        list = catalog.songs.filter(
+          (cs: any) =>
+            idSet.has(String(cs.id)) || idSet.has(String(cs.numericId)),
+        );
+      }
+    } else if (catalog) {
+      list = [...catalog.songs];
+    } else {
+      list = songs.filter((s: any) => albumKeyOf(s) === target);
+    }
+
+    const sorted = [...list].sort((a: any, b: any) =>
+      (a.title ?? "").localeCompare(b.title ?? "", undefined, {
+        sensitivity: "base",
+      }),
+    );
+    const seen = new Set<string>();
+    const deduped = sorted.filter((s: any) => {
+      const idKey = String(s.id ?? "").trim();
+      const numKey = String(s.numericId ?? "").trim();
+      const uriKey = String(s.uri ?? s.url ?? s.audioUrl ?? "").trim();
+      const titleKey = String(s.title ?? "")
+        .trim()
+        .toLowerCase();
+
+      const keys = [idKey, numKey, uriKey, titleKey].filter(Boolean);
+
+      if (keys.some((k) => seen.has(k))) return false;
+
+      keys.forEach((k) => seen.add(k));
+      return true;
+    });
+
+    return deduped;
+  }, [
+    routeSongIds,
+    songs,
+    albumName,
+    tagVersion,
+    artworkMap,
+    catalogVersion,
+    catalogReady,
+  ]);
+
+  const catalogAlbum = useMemo(
+    () =>
+      findCatalogAlbum(
+        albumName,
+        routeSongIds ?? albumSongs.map((s: any) => s.id),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [albumName, routeSongIds, albumSongs, catalogVersion, catalogReady],
+  );
+
+  const selectedSongIndex = useMemo(() => {
+    if (!selectedSongId && !selectedSongNumericId) return -1;
+
+    return albumSongs.findIndex((song: any) => {
+      const songId = String(song.id ?? "");
+      const numericId = String(song.numericId ?? "");
+
+      return (
+        songId === selectedSongId ||
+        songId === selectedSongNumericId ||
+        numericId === selectedSongId ||
+        numericId === selectedSongNumericId
+      );
+    });
+  }, [albumSongs, selectedSongId, selectedSongNumericId]);
+
+  useEffect(() => {
+    if (albumSongs.length === 0) {
+      setTagsLoaded(true);
+      return;
+    }
+
+    const missing = albumSongs.filter(
+      (s: any) =>
+        !isRemoteUri(s) &&
+        !hasCachedTags(s.id) &&
+        !requestedRef.current.has(s.id),
+    );
+
+    // ? Nothing to read: do NOT bump tagVersion (this was the infinite loop)
+    if (missing.length === 0) {
+      setTagsLoaded(true);
+      return;
+    }
+
+    missing.forEach((s) => requestedRef.current.add(s.id));
+
+    let cancelled = false;
+    (async () => {
+      for (const s of missing) {
+        if (cancelled || !mounted.current) return;
+        const uri = (s as any).uri ?? (s as any).path;
+        if (uri) {
+          try {
+            await readAndCacheTags(s.id, uri);
+          } catch {}
+        }
+      }
+      if (!cancelled && mounted.current) {
+        setTagVersion((v) => v + 1); // only when tags were actually read
+        setTagsLoaded(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [albumSongs]);
+  useEffect(() => {
+    if (tagsLoaded) return;
+    const t = setTimeout(() => {
+      if (mounted.current) setTagsLoaded(true);
+    }, MAX_TAG_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [tagsLoaded]);
+
+  const displayTitle = (song: any): string => {
+    const isRemote = isRemoteUri(song);
+
+    if (isRemote) {
+      return cleanName(song.title) || "Unknown";
+    }
+
+    const fromCache = getCachedTags(song.id)?.title;
+    if (fromCache && String(fromCache).trim()) return cleanName(fromCache);
+    if (song.title && String(song.title).trim()) return cleanName(song.title);
+    const fromFile = song.filename
+      ? String(song.filename).replace(/\.[^/.]+$/, "")
+      : "";
+    return cleanName(fromFile) || "Unknown";
+  };
+  const displayArtist = (song: any): string => {
+    // Single song album: hide artist name
+    if (albumSongs.length === 1) return "";
+
+    const remoteSong = isRemoteUri(song);
+    const tags = getCachedTags(song.id);
+
+    // ?????? existing code ??????? ??? ???
+    // 1. First priority: Song Artist
+    const songArtist = remoteSong
+      ? (song?.artist ?? tags?.artist)
+      : (tags?.artist ?? song?.artist);
+
+    const cleanedSongArtist = cleanName(songArtist, "");
+
+    if (cleanedSongArtist && !isUnknownArtist(cleanedSongArtist)) {
+      return cleanedSongArtist;
+    }
+
+    // 2. Fallback: Album Artist
+    const albumArtist =
+      song?.albumArtist ??
+      tags?.albumArtist ??
+      song?.album?.artist ??
+      song?.album?.albumArtist;
+
+    const cleanedAlbumArtist = cleanName(albumArtist, "");
+
+    if (cleanedAlbumArtist && !isUnknownArtist(cleanedAlbumArtist)) {
+      return cleanedAlbumArtist;
+    }
+
+    return "";
+  };
+  const albumArtwork = useMemo(() => {
+    if (routeArtwork) return routeArtwork;
+    if (catalogAlbum?.artwork) return catalogAlbum.artwork;
+    for (const s of albumSongs as any[]) {
+      const a = syncArtwork(s, artworkMap);
+      if (a) return a;
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    routeArtwork,
+    albumSongs,
+    artworkMap,
+    catalogAlbum,
+    catalogVersion,
+    catalogReady,
+  ]);
+
+  // -- Pick dominant colour from album artwork --
+  useEffect(() => {
+    if (!albumArtwork) {
+      setBgColor(null);
+      setColorReady(true);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled && mounted.current) setColorReady(true);
+    }, MAX_COLOR_WAIT_MS);
+
+    (async () => {
+      try {
+        const res = await getColors(albumArtwork, {
+          fallback: "#1c1c1e",
+          cache: true,
+          key: albumArtwork,
+          quality: "low",
+          pixelSpacing: 5,
+        });
+        if (cancelled || !mounted.current) return;
+        const picked = toBackgroundColor(pickColorFromResult(res));
+        setBgColor(picked);
+      } catch {
+        if (!cancelled && mounted.current) setBgColor(null);
+      } finally {
+        clearTimeout(timer);
+        if (!cancelled && mounted.current) setColorReady(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [albumArtwork]);
+
+  const screenBg = bgColor ?? theme.background;
+
+  const withArt = useCallback(
+    (song: any) => {
+      const art = syncArtwork(song, artworkMap) ?? albumArtwork;
+      return art ? { ...song, artwork: art } : song;
+    },
+    [artworkMap, albumArtwork],
+  );
+
+  const playableSongs = useMemo(
+    () => albumSongs.map((s: any) => withArt(s)),
+    [albumSongs, withArt],
+  );
+
+  const isDark = theme.mode === "dark";
+
+  const ON_BG_TEXT = "#ffffff";
+  const ON_BG_SUB = "rgba(255,255,255,0.6)";
+  const ON_BG_DIVIDER = "rgba(255,255,255,0.16)";
+
+  const textColor = ON_BG_TEXT;
+  const subTextColor = ON_BG_SUB;
+  const accentColor = theme.iconsColour;
+  const lineColor = ON_BG_DIVIDER;
+
+  const circleBg = "rgba(255,255,255,0.15)";
+
+  const headerColors = useMemo(
+    () => ({
+      background: screenBg,
+      surface: theme.surface,
+      border: theme.border,
+      text: "#ffffff",
+      textSecondary: "rgba(255,255,255,0.72)",
+      textMuted: "rgba(255,255,255,0.56)",
+      primary: "#ffffff",
+    }),
+    [theme, screenBg],
+  );
+
+  const albumGenre = useMemo(() => {
+    if (catalogAlbum?.genre && String(catalogAlbum.genre).trim()) {
+      return cleanName(catalogAlbum.genre, DEFAULT_GENRE);
+    }
+    for (const s of albumSongs as any[]) {
+      const tags: any = getCachedTags(s.id);
+      const raw = tags?.genre ?? s.genre;
+      const g = Array.isArray(raw) ? raw[0] : raw;
+      const c = cleanName(g, "");
+      if (c) return c;
+    }
+    return DEFAULT_GENRE;
+  }, [catalogAlbum, albumSongs, tagVersion, catalogVersion, catalogReady]);
+
+  const isDigitalMaster = useMemo(() => {
+    return !!catalogAlbum?.digitalMaster;
+  }, [catalogAlbum, catalogVersion, catalogReady]);
+
+  const albumYear = useMemo(() => {
+    if (catalogAlbum?.year) return String(catalogAlbum.year);
+    for (const s of albumSongs as any[]) {
+      const tags: any = getCachedTags(s.id);
+      const raw = tags?.year ?? s.year;
+      const m = raw ? String(raw).match(/\d{4}/) : null;
+      if (m) return m[0];
+    }
+    return DEFAULT_YEAR;
+  }, [catalogAlbum, albumSongs, tagVersion, catalogVersion, catalogReady]);
+
+  const albumArtist = useMemo(() => {
+    if (catalogAlbum?.artist?.trim()) {
+      return catalogAlbum.artist.trim();
+    }
+
+    for (const s of albumSongs as any[]) {
+      const raw = getCachedTags(s.id)?.artist;
+      const c = cleanName(raw, "");
+
+      if (c && !isUnknownArtist(c)) return c;
+    }
+
+    for (const s of albumSongs as any[]) {
+      const c = cleanName(s.artist, "");
+      if (c && !isUnknownArtist(c)) return c;
+    }
+
+    return UNKNOWN_ARTIST;
+  }, [catalogAlbum, albumSongs, tagVersion, catalogVersion, catalogReady]);
+
+  const displayAlbumName = useMemo(() => {
+    let name = "";
+
+    if (catalogAlbum?.name?.trim()) {
+      name = catalogAlbum.name.trim();
+    } else {
+      const passed = cleanName(albumName, "");
+
+      if (passed && passed.toLowerCase() !== UNKNOWN_ALBUM.toLowerCase()) {
+        name = passed;
+      } else {
+        for (const s of albumSongs as any[]) {
+          const raw = getCachedTags(s.id)?.album ?? s.album;
+          const cleaned = cleanName(raw, "");
+
+          if (
+            cleaned &&
+            cleaned.toLowerCase() !== UNKNOWN_ALBUM.toLowerCase()
+          ) {
+            name = cleaned;
+            break;
+          }
+        }
+      }
+    }
+
+    // Single song album
+    if (albumSongs.length === 1) {
+      if (!name) {
+        name = displayTitle(albumSongs[0]);
+      }
+
+      if (!/\s-\sSingle$/i.test(name)) {
+        name = `${name} - Single`;
+      }
+    }
+
+    return name || UNKNOWN_ALBUM;
+  }, [
+    catalogAlbum,
+    albumSongs,
+    albumName,
+    tagVersion,
+    catalogVersion,
+    catalogReady,
+  ]);
+
+  const albumTitleSize = useMemo(() => {
+    const len = displayAlbumName.length;
+    if (len > 80) return 15;
+    if (len > 60) return 16;
+    if (len > 40) return 18;
+    return 20;
+  }, [displayAlbumName]);
+
+  const albumArtistSize = useMemo(() => {
+    const len = albumArtist.length;
+    if (len > 80) return 17;
+    if (len > 60) return 18;
+    if (len > 40) return 19;
+    return 19;
+  }, [albumArtist]);
+
+  const albumDate = useMemo(() => {
+    let newest = 0;
+    for (const s of albumSongs as any[]) {
+      const candidates = [
+        s.dateAdded,
+        s.createdAt,
+        s.modificationTime,
+        s.timestamp,
+        s.addedAt,
+      ];
+      for (const c of candidates) {
+        if (typeof c === "number" && Number.isFinite(c) && c > 0) {
+          if (c > newest) newest = c;
+        } else if (typeof c === "string") {
+          const t = Date.parse(c);
+          if (!isNaN(t) && t > newest) newest = t;
+        }
+      }
+    }
+    return newest || Date.now();
+  }, [albumSongs]);
+
+  const formattedDate = useMemo(() => formatLongDate(albumDate), [albumDate]);
+
+  const totalDurationSec = useMemo(() => {
+    let total = 0;
+    for (const s of albumSongs as any[]) {
+      let d = s.duration;
+      if (typeof d === "string") d = Number(d);
+      if (typeof d === "number" && Number.isFinite(d) && d > 0) {
+        total += d > 36000 ? d / 1000 : d;
+      }
+    }
+    return total;
+  }, [albumSongs]);
+
+  const songCountText = `${albumSongs.length} song${
+    albumSongs.length === 1 ? "" : "s"
+  }`;
+
+  const footerCountLine = useMemo(() => {
+    const dur = formatDurationMinutes(totalDurationSec);
+    return dur ? `${songCountText}, ${dur}` : songCountText;
+  }, [songCountText, totalDurationSec]);
+
+  const playFrom = useCallback(
+    async (index: number) => {
+      if (playableSongs.length === 0) return;
+      try {
+        await loadAndPlay(playableSongs, index);
+      } catch {
+        showToast("Playback failed");
+      }
+    },
+    [playableSongs, loadAndPlay],
+  );
+
+  const handlePlay = () => playFrom(0);
+
+  const handleShuffle = () => {
+    if (playableSongs.length === 0) return;
+    const shuffled = [...playableSongs];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    loadAndPlay(shuffled, 0).catch(() => showToast("Playback failed"));
+  };
+
+  const handleShareAlbum = useCallback(async () => {
+    try {
+      const remote =
+        catalogAlbum ??
+        REMOTE_ALBUMS.find(
+          (a) => a.name.toLowerCase() === displayAlbumName.toLowerCase(),
+        );
+
+      if (remote) {
+        await shareAlbum(remote);
+        return;
+      }
+
+      const firstSong = albumSongs[0];
+      if (!firstSong) {
+        showToast("Nothing to share yet");
+        return;
+      }
+
+      await shareAlbum({
+        id: firstSong.id,
+        name: displayAlbumName,
+        artist: albumArtist,
+        artwork: albumArtwork ?? "",
+        songs: albumSongs,
+      });
+    } catch (e) {
+      console.warn("[AlbumDetails] share failed:", e);
+      showToast("Could not share album");
+    }
+  }, [displayAlbumName, albumArtist, albumSongs, albumArtwork, catalogAlbum]);
+
+  const handleShareSong = useCallback(async (song: any) => {
+    if (!song) return;
+    try {
+      const remote = REMOTE_ALBUMS.flatMap((a) => a.songs).find(
+        (r) => r.id === song.id || r.numericId === song.id,
+      );
+
+      await shareSong(
+        remote ?? {
+          id: song.id,
+          title: displayTitle(song),
+          artist: displayArtist(song),
+        },
+      );
+    } catch (e) {
+      console.warn("[AlbumDetails] song share failed:", e);
+      showToast("Could not share song");
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const info = await FileSystem.getInfoAsync(PINNED_FILE);
+        if (info.exists) {
+          const raw = await FileSystem.readAsStringAsync(PINNED_FILE);
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            const map: Record<string, boolean> = {};
+            arr.forEach((id: any) => {
+              map[String(id)] = true;
+            });
+            setPinnedIds(map);
+          }
+        }
+      } catch {
+      } finally {
+        pinnedLoaded.current = true;
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!pinnedLoaded.current) return;
+    FileSystem.writeAsStringAsync(
+      PINNED_FILE,
+      JSON.stringify(Object.keys(pinnedIds)),
+    ).catch(() => {});
+  }, [pinnedIds]);
+
+  const togglePin = useCallback((song: any) => {
+    setPinnedIds((prev) => {
+      const next = { ...prev };
+      if (next[song.id]) {
+        delete next[song.id];
+        showToast("Unpinned");
+      } else {
+        next[song.id] = true;
+        showToast("Pinned to top");
+      }
+      return next;
+    });
+  }, []);
+
+  const openAddTo = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_PLAYLISTS);
+      const all = raw ? JSON.parse(raw) : [];
+      setPlaylists(Array.isArray(all) ? all : []);
+      setAddToMode(true);
+    } catch {
+      showToast("Could not load playlists");
+    }
+  };
+
+  const addToPlaylist = async (pl: any) => {
+    if (!selectedSong) return;
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_PLAYLISTS);
+      const all = raw ? JSON.parse(raw) : [];
+      const updated = all.map((p: any) =>
+        p.id === pl.id
+          ? {
+              ...p,
+              songs: [...(p.songs ?? []), selectedSong],
+              artwork:
+                p.artwork ??
+                (selectedSong as any).artwork ??
+                albumArtwork ??
+                null,
+              updatedAt: Date.now(),
+            }
+          : p,
+      );
+      await AsyncStorage.setItem(STORAGE_PLAYLISTS, JSON.stringify(updated));
+      showToast(`Added to "${pl.name}"`);
+      setSelectedSong(null);
+      setAddToMode(false);
+    } catch {
+      showToast("Could not add to playlist");
+    }
+  };
+
+  const playNext = () => {
+    if (!selectedSong) return;
+    const st: any = usePlayerStore.getState();
+
+    if (!st.currentTrack) {
+      const i = albumSongs.findIndex((s: any) => s.id === selectedSong.id);
+      if (i >= 0) playFrom(i);
+      setSelectedSong(null);
+      return;
+    }
+    if (st.currentTrack.id === selectedSong.id) {
+      showToast("Already playing");
+      setSelectedSong(null);
+      return;
+    }
+    const withCover = withArt(selectedSong);
+    if (typeof st.playNext === "function") {
+      st.playNext(withCover);
+      showToast("Will play next");
+      setSelectedSong(null);
+      return;
+    }
+    if (Array.isArray(st.queue) && typeof st.setQueue === "function") {
+      const without = st.queue.filter((q: any) => q.id !== selectedSong.id);
+      const at = without.findIndex((q: any) => q.id === st.currentTrack.id);
+      const next = [...without];
+      next.splice(at + 1, 0, withCover);
+      st.setQueue(next);
+      showToast("Will play next");
+    }
+    setSelectedSong(null);
+  };
+
+  useEffect(() => {
+    if (!selectedSong) setAddToMode(false);
+  }, [selectedSong]);
+
+  const isRemoteSong = (song: any): boolean => {
+    if (!song) return false;
+
+    const songId = String(song.id ?? "");
+    const songNumericId = String(song.numericId ?? "");
+    const songUri = String(song.uri ?? song.url ?? song.audioUrl ?? "");
+
+    return REMOTE_ALBUMS.some((album) =>
+      album.songs.some(
+        (remote) =>
+          String(remote.id) === songId ||
+          String(remote.numericId) === songId ||
+          (!!songNumericId &&
+            (String(remote.id) === songNumericId ||
+              String(remote.numericId) === songNumericId)) ||
+          (!!songUri && String(remote.uri) === songUri),
+      ),
+    );
+  };
+
+  const renderSong = ({ item, index }: { item: any; index: number }) => {
+    const isFav = !!favorites[item.id];
+    const isCurrent = String(currentTrack?.id) === String(item.id);
+    const isSharedSelected = selectedSongIndex === index;
+
+    return (
+      <TouchableOpacity
+        style={[
+          styles.songRow,
+          {
+            height: albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12,
+          },
+        ]}
+        activeOpacity={0.7}
+        onPress={() => playFrom(index)}
+      >
+        {isSharedSelected && (
+          <View pointerEvents="none" style={styles.selectedSongBackground} />
+        )}
+
+        {/* Playing Dot - only when NOT favorite */}
+        {/* Playing Dot - only when NOT favorite */}
+        <View style={styles.dotCol}>
+          {!isFav && isCurrent ? (
+            <View
+              style={[styles.playingDot, { backgroundColor: accentColor }]}
+            />
+          ) : null}
+        </View>
+
+        {/* Favorite Star - always visible when favorite */}
+        <View style={styles.starCol}>
+          {isFav ? (
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Path
+                d="m12 17.328-5.403 3.286a.75.75 0 0 1-1.12-.813l1.456-6.155-4.796-4.123a.75.75 0 0 1 .428-1.316l6.303-.517 2.44-5.835a.75.75 0 0 1 1.384 0l2.44 5.835 6.303.517a.75.75 0 0 1 .427 1.316l-4.795 4.123 1.456 6.155a.75.75 0 0 1-1.12.813L12 17.328z"
+                fill={accentColor}
+              />
+            </Svg>
+          ) : null}
+        </View>
+
+        <Text style={[styles.count, { color: subTextColor }]}>{index + 1}</Text>
+
+        <View style={styles.songInfo}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.songTitle,
+              {
+                color: textColor,
+              },
+            ]}
+          >
+            {displayTitle(item)}
+          </Text>
+
+          {displayArtist(item) ? (
+            <Text
+              numberOfLines={1}
+              style={[styles.songArtist, { color: subTextColor }]}
+            >
+              {displayArtist(item)}
+            </Text>
+          ) : null}
+        </View>
+        <TouchableOpacity
+          onPress={() => setSelectedSong(item)}
+          hitSlop={10}
+          style={styles.dotsHit}
+        >
+          <Image
+            source={MORE_ICON}
+            style={[styles.dots, { tintColor: subTextColor }]}
+            resizeMode="contain"
+            fadeDuration={0}
+          />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    );
+  };
+
+  const showLoading =
+    !bootMinDone || !tagsLoaded || !catalogReady || !colorReady;
+
+  useEffect(() => {
+    if (showLoading || selectedSongIndex < 0) return;
+
+    const timer = setTimeout(() => {
+      songListRef.current?.scrollToIndex({
+        index: selectedSongIndex,
+        animated: true,
+        viewPosition: 0.45,
+      });
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [showLoading, selectedSongIndex]);
+
+  const menuShadow = isDark
+    ? { color: "#000", opacity: 0.35, radius: 16, elevation: 18 }
+    : { color: "#000", opacity: 0.18, radius: 12, elevation: 8 };
+
+  const renderPopupCard = () => {
+    const tintBg = isDark
+      ? "rgba(28, 28, 30, 0.32)"
+      : "rgba(232, 232, 236, 0.07)";
+
+    if (IS_ANDROID) {
+      return (
+        <View
+          style={{
+            flex: 1,
+            borderRadius: 12,
+            overflow: "hidden",
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.12)",
+            backgroundColor: isDark
+              ? "rgba(28, 28, 30, 0.98)"
+              : "rgba(250, 250, 250, 0.99)",
+          }}
+        >
+          {albumArtwork ? (
+            <Image
+              source={{ uri: albumArtwork }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              blurRadius={30}
+              fadeDuration={0}
+            />
+          ) : null}
+
+          <View
+            style={[StyleSheet.absoluteFill, { backgroundColor: tintBg }]}
+            pointerEvents="none"
+          />
+
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{ paddingVertical: 6 }}
+          >
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => closeMenu(() => nav.navigate("Settings"))}
+            >
+              <Text style={[styles.menuText, { color: "#ffff" }]}>
+                Settings
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => closeMenu(() => nav.navigate("Account"))}
+            >
+              <Text style={[styles.menuText, { color: "#ffff" }]}>Account</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </View>
+      );
+    }
+
+    return (
+      <GlassBG
+        radius={12}
+        lightMode={!isDark}
+        blurTarget={blurTargetRef}
+        settings={{
+          tintOpacity: isDark ? 0.55 : 0.7,
+          frostBlur: 24,
+          distortionStrength: 45,
+        }}
+        style={{ flex: 1 }}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={{ paddingVertical: 6 }}
+        >
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => closeMenu(() => nav.navigate("Settings"))}
+          >
+            <Text style={[styles.menuText, { color: theme.text }]}>
+              Settings
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => closeMenu(() => nav.navigate("Account"))}
+          >
+            <Text style={[styles.menuText, { color: theme.text }]}>
+              Account
+            </Text>
+          </TouchableOpacity>
+        </Pressable>
+      </GlassBG>
+    );
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: screenBg }]}>
+      <BlurTargetView
+        ref={blurTargetRef}
+        style={StyleSheet.absoluteFill}
+        collapsable={false}
+      >
+        {/* -- HEADER -- */}
+        <View style={[styles.headerWrapper, { paddingTop: insets.top + 8 }]}>
+          <View style={styles.headerContent}>
+            <GlassIconBtn
+              colors={headerColors}
+              icon={BACK_ICON}
+              iconStyle={{ width: 16, height: 16 }}
+              onPress={() => nav.goBack()}
+            />
+
+            <View style={styles.headerRight}>
+              {albumSongs.length > 0 && albumSongs.every(isRemoteSong) && (
+                <GlassIconBtn
+                  colors={headerColors}
+                  icon={ShareSvg}
+                  iconStyle={{ width: 18, height: 18, tintColor: theme.text }}
+                  onPress={handleShareAlbum}
+                />
+              )}
+              <GlassIconBtn
+                colors={headerColors}
+                icon={MORE_ICON}
+                iconStyle={{
+                  width: 18,
+                  height: 18,
+                  tintColor: theme.iconsColour,
+                }}
+                onPress={() => setMenuVisible(true)}
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* -- SONG LIST -- */}
+        <Animated.FlatList
+          ref={songListRef}
+          data={albumSongs}
+          keyExtractor={(it: any) => `${it.id ?? ""}-${it.numericId ?? ""}`}
+          renderItem={renderSong}
+           initialNumToRender={12}
+  maxToRenderPerBatch={8}
+  updateCellsBatchingPeriod={40}
+  windowSize={7}
+  removeClippedSubviews={Platform.OS === "android"}
+
+  getItemLayout={(data, index) => ({
+    length: albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12,
+    offset:
+      index * (albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12),
+    index,
+  })}
+          style={{ opacity: showLoading ? 0 : 1 }}
+          pointerEvents={showLoading ? "none" : "auto"}
+          contentContainerStyle={{
+            paddingBottom: 200,
+            paddingTop: insets.top + HEADER_CONTENT_H + 20,
+          }}
+          showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          onScrollToIndexFailed={(info) => {
+            setTimeout(() => {
+              songListRef.current?.scrollToOffset({
+                offset: Math.max(0, info.averageItemLength * info.index),
+                animated: true,
+              });
+            }, 400);
+          }}
+          scrollEventThrottle={16}
+          ItemSeparatorComponent={() => (
+            <View style={[styles.sep, { backgroundColor: lineColor }]} />
+          )}
+          ListHeaderComponent={
+            <View>
+              <View style={styles.heroWrap}>
+                <Image
+                  source={
+                    albumArtwork ? { uri: albumArtwork } : MUSIC_DEFAULT_PNG
+                  }
+                  style={styles.hero}
+                  fadeDuration={0}
+                />
+                <Animated.View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      opacity: blurOpacity,
+                      borderRadius: 8,
+                      overflow: "hidden",
+                    },
+                  ]}
+                  pointerEvents="none"
+                >
+                  <BlurView
+                    intensity={50}
+                    tint="dark"
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              </View>
+
+              <View style={styles.titleWrap}>
+                <Text
+                  style={[
+                    styles.title,
+                    {
+                      color: textColor,
+                      fontSize: albumTitleSize,
+                      lineHeight: Math.round(albumTitleSize * 1.25),
+                    },
+                  ]}
+                >
+                  {displayAlbumName}
+                </Text>
+              </View>
+
+              <View style={styles.titleWrap}>
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.artist,
+                    {
+                      color: textColor,
+                      fontSize: albumArtistSize,
+                      lineHeight: Math.round(albumArtistSize * 1.3),
+                    },
+                  ]}
+                >
+                  {albumArtist}
+                </Text>
+              </View>
+
+              {/* Genre � Year � Lossless */}
+              <View style={styles.metaRow}>
+                <Text
+                  style={[styles.meta, { color: subTextColor }]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {albumGenre}
+                  {" � "}
+                  {albumYear}
+                  {" � "}
+                </Text>
+                <Image
+                  source={LOSSLESS_ICON}
+                  style={[styles.losslessIcon, { tintColor: subTextColor }]}
+                  resizeMode="contain"
+                />
+                <Text style={[styles.meta, { color: subTextColor }]}>
+                  {" Lossless"}
+                </Text>
+              </View>
+
+              <View style={styles.controlsRow}>
+                <TouchableOpacity
+                  style={[styles.circleBtn, { backgroundColor: circleBg }]}
+                  onPress={handleShuffle}
+                  disabled={albumSongs.length === 0}
+                >
+                  <ShuffleIcon size={20} color={textColor} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.playBtn, { backgroundColor: "#FFFFFF" }]}
+                  onPress={handlePlay}
+                  disabled={albumSongs.length === 0}
+                >
+                  <PlayIcon size={19} color="#000000" />
+                  <Text style={[styles.playText, { color: "#000000" }]}>
+                    Play
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.circleBtn, { backgroundColor: circleBg }]}
+                  activeOpacity={0.7}
+                  onPress={() => setMenuVisible(true)}
+                >
+                  <Text style={[styles.plusText, { color: textColor }]}>+</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.divider, { backgroundColor: lineColor }]} />
+            </View>
+          }
+          ListFooterComponent={
+            <View>
+              <View style={[styles.divider, { backgroundColor: lineColor }]} />
+              {isDigitalMaster ? (
+                <View style={styles.footerMasterRow}>
+                  <Image
+                    source={DIGITAL_MASTER_ICON}
+                    style={[
+                      styles.footerMasterIcon,
+                      { tintColor: subTextColor },
+                    ]}
+                    resizeMode="contain"
+                  />
+                  <Text
+                    style={[styles.footerMasterText, { color: subTextColor }]}
+                  >
+                    Rushikesh Digital Master
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.footerMeta}>
+                <Text style={[styles.footerDate, { color: subTextColor }]}>
+                  {formattedDate}
+                </Text>
+                <Text style={[styles.footerCount, { color: subTextColor }]}>
+                  {footerCountLine}
+                </Text>
+              </View>
+            </View>
+          }
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={[styles.emptyTitle, { color: textColor }]}>
+                No songs in this album
+              </Text>
+              <Text style={[styles.emptyText, { color: subTextColor }]}>
+                Songs tagged with this album will appear here.
+              </Text>
+            </View>
+          }
+        />
+
+        {menuVisible ? (
+          <View
+            pointerEvents="box-none"
+            style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100 }]}
+          >
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => closeMenu()}
+            />
+
+            <Animated.View
+              style={[
+                styles.menuCard,
+                {
+                  top: insets.top + 54,
+                  right: 10,
+                  width: POPUP_WIDTH,
+                  opacity: menuOpacity,
+                  transform: [{ scale: menuScale }],
+                  shadowColor: menuShadow.color,
+                  shadowOpacity: menuShadow.opacity,
+                  shadowRadius: menuShadow.radius,
+                  elevation: menuShadow.elevation,
+                },
+              ]}
+            >
+              {renderPopupCard()}
+            </Animated.View>
+          </View>
+        ) : null}
+      </BlurTargetView>
+
+      <ScreenLoader visible={showLoading} />
+
+      <Modal
+        visible={!!selectedSong}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          setSelectedSong(null);
+          setAddToMode(false);
+        }}
+      >
+        <View style={styles.modalRoot}>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => {
+              setSelectedSong(null);
+              setAddToMode(false);
+            }}
+          />
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.surface,
+                paddingBottom: insets.bottom + 12,
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <View
+              style={[styles.sheetHandle, { backgroundColor: theme.border }]}
+            />
+
+            <View style={styles.sheetHeader}>
+              <Image
+                source={
+                  albumArtwork ? { uri: albumArtwork } : MUSIC_DEFAULT_PNG
+                }
+                style={styles.sheetArt}
+                fadeDuration={0}
+              />
+              <View style={styles.sheetHeaderText}>
+                <Text
+                  style={[styles.sheetTitle, { color: theme.text }]}
+                  numberOfLines={1}
+                >
+                  {selectedSong ? displayTitle(selectedSong) : "Song options"}
+                </Text>
+                <Text
+                  style={[styles.sheetSub, { color: theme.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {selectedSong ? displayArtist(selectedSong) : UNKNOWN_ARTIST}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={[styles.sheetDivider, { backgroundColor: theme.border }]}
+            />
+
+            {!addToMode ? (
+              <View>
+                <TouchableOpacity
+                  style={styles.option}
+                  onPress={() => {
+                    const s = selectedSong;
+                    setSelectedSong(null);
+                    if (s) togglePin(s);
+                  }}
+                >
+                  <View style={styles.optionRow}>
+                    <PinSongIcon size={20} color={theme.iconsColour} />
+                    <Text
+                      style={[
+                        styles.optionText,
+                        { color: theme.text, marginLeft: 12 },
+                      ]}
+                    >
+                      {selectedSong && pinnedIds[selectedSong.id]
+                        ? "Unpin Song"
+                        : "Pin Song"}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.option} onPress={openAddTo}>
+                  <View style={styles.optionRow}>
+                    <Image
+                      source={CREATE_PLAYLIST_ICON}
+                      style={[
+                        styles.optionIcon,
+                        { tintColor: theme.iconsColour },
+                      ]}
+                      resizeMode="contain"
+                      fadeDuration={0}
+                    />
+                    <Text
+                      style={[
+                        styles.optionText,
+                        { color: theme.text, marginLeft: 12 },
+                      ]}
+                    >
+                      Add to playlist
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.option} onPress={playNext}>
+                  <View style={styles.optionRow}>
+                    <SkipNextIcon size={20} color={theme.iconsColour} />
+                    <Text
+                      style={[
+                        styles.optionText,
+                        { color: theme.text, marginLeft: 12 },
+                      ]}
+                    >
+                      Play next
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                {isRemoteSong(selectedSong) && (
+                  <TouchableOpacity
+                    style={styles.option}
+                    onPress={() => {
+                      const s = selectedSong;
+                      setSelectedSong(null);
+                      if (s) handleShareSong(s);
+                    }}
+                  >
+                    <View style={styles.optionRow}>
+                      <ShareSvg size={20} color={theme.iconsColour} />
+                      <Text
+                        style={[
+                          styles.optionText,
+                          { color: theme.text, marginLeft: 12 },
+                        ]}
+                      >
+                        Share song
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : (
+              <View>
+                <Text
+                  style={[styles.subHeader, { color: theme.textSecondary }]}
+                >
+                  Choose a playlist
+                </Text>
+
+                <ScrollView style={{ maxHeight: 280 }}>
+                  {playlists.length === 0 ? (
+                    <Text
+                      style={[
+                        styles.noPlaylists,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      No playlists yet
+                    </Text>
+                  ) : (
+                    playlists.map((pl) => (
+                      <TouchableOpacity
+                        key={pl.id}
+                        style={styles.option}
+                        onPress={() => addToPlaylist(pl)}
+                      >
+                        <Text
+                          style={[styles.optionText, { color: theme.text }]}
+                          numberOfLines={1}
+                        >
+                          {`? ${pl.name}`}
+                        </Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
+
+                <TouchableOpacity
+                  style={styles.option}
+                  onPress={() => setAddToMode(false)}
+                >
+                  <Text
+                    style={[styles.optionText, { color: theme.textSecondary }]}
+                  >
+                    {"? Back"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.cancel, { borderTopColor: theme.border }]}
+              onPress={() => {
+                setSelectedSong(null);
+                setAddToMode(false);
+              }}
+            >
+              <Text style={[styles.cancelText, { color: theme.textSecondary }]}>
+                Cancel
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+
+  headerWrapper: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    elevation: 20,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  headerContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: HEADER_CONTENT_H,
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: "600",
+    fontFamily: FONT,
+    textAlign: "center",
+    marginHorizontal: 12,
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+
+  heroWrap: {
+    alignSelf: "center",
+    position: "relative",
+    width: 220,
+    height: 220,
+    marginTop: 22,
+    marginBottom: 18,
+  },
+  hero: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 12,
+    backgroundColor: "#1c1c1e",
+    borderWidth: HAIRLINE,
+    borderColor: "rgba(255, 255, 255, 0.26)",
+  },
+  titleWrap: {
+    width: "100%",
+    paddingHorizontal: 24,
+    alignItems: "center",
+  },
+  title: {
+    fontWeight: "700",
+    fontFamily: FONT,
+    textAlign: "center",
+    width: "100%",
+    includeFontPadding: false,
+  },
+  artist: {
+    fontWeight: "500",
+    marginTop: 2,
+    fontFamily: FONT,
+    textAlign: "center",
+    width: "100%",
+    includeFontPadding: false,
+    opacity: 0.9,
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    marginTop: 6,
+    paddingHorizontal: 24,
+    rowGap: 2,
+  },
+  meta: {
+    fontSize: 12.5,
+    textAlign: "center",
+    fontFamily: FONT,
+    flexShrink: 1,
+  },
+  losslessIcon: {
+    width: 16,
+    height: 16,
+    marginLeft: 2,
+  },
+
+  controlsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    gap: 16,
+    marginTop: 18,
+    marginBottom: 18,
+  },
+  circleBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 0.5,
+    borderColor: "#ffffff4d",
+  },
+  playBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    height: 50,
+    minWidth: 160,
+    paddingHorizontal: 28,
+    borderRadius: 24,
+    gap: 8,
+  },
+  playText: { fontSize: 16, fontWeight: "700", fontFamily: "Roboto-Bold" },
+  plusText: {
+    fontSize: 28,
+    fontWeight: "300",
+    lineHeight: 30,
+    fontFamily: FONT,
+  },
+  divider: {
+    height: 1,
+    marginHorizontal: 16,
+    marginBottom: 6,
+  },
+
+  // -- Song row: fixed height, everything centred top/bottom --
+  songRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: ROW_HEIGHT,
+    paddingHorizontal: 16,
+    paddingVertical: 0,
+  },
+
+  selectedSongRow: {
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
+  dotCol: {
+    width: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 2,
+
+    transform: [{ translateY: -4 }],
+
+    marginLeft: -8,
+  },
+  playingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  starCol: {
+    width: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 0,
+  },
+  star: {
+    fontSize: 12,
+    lineHeight: 14,
+    includeFontPadding: false,
+  },
+  countWrap: {
+    width: 22,
+    minWidth: 22,
+    height: ROW_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  count: {
+    textAlign: "center",
+    fontSize: 16,
+    lineHeight: 20,
+    fontFamily: FONT,
+    includeFontPadding: false,
+    transform: [{ translateY: -4 }],
+  },
+
+  songInfo: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+    marginRight: 0,
+    marginLeft: 18,
+    transform: [{ translateY: -4 }],
+  },
+  songTitle: {
+    fontSize: 16,
+    fontWeight: "500",
+    fontFamily: FONT,
+    flexShrink: 1,
+    lineHeight: 20,
+    includeFontPadding: false,
+    marginBottom: 3,
+  },
+  songArtist: {
+    fontSize: 13,
+    marginTop: 5,
+    fontFamily: FONT,
+    flexShrink: 1,
+    lineHeight: 16,
+    includeFontPadding: false,
+  },
+  dotsHit: {
+    paddingHorizontal: 6,
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ translateY: -3 }],
+  },
+
+  dots: { width: 17, height: 17 },
+  sep: {
+    height: 1,
+    marginLeft: SEP_LEFT,
+    marginRight: 16,
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  footerMeta: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
+  footerDate: { fontSize: 16, fontWeight: "500", fontFamily: FONT },
+  footerCount: {
+    fontSize: 15,
+    fontWeight: "500",
+    marginTop: 4,
+    fontFamily: FONT,
+  },
+  footerMasterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
+  footerMasterIcon: {
+    width: 28,
+    height: 28,
+    marginRight: 8,
+  },
+  footerMasterText: {
+    fontSize: 16,
+    fontFamily: FONT,
+    fontWeight: "500",
+  },
+  empty: {
+    alignItems: "center",
+    paddingTop: 40,
+    paddingHorizontal: 32,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: "600", fontFamily: FONT },
+  emptyText: {
+    marginTop: 6,
+    fontSize: 13,
+    textAlign: "center",
+    fontFamily: FONT,
+  },
+
+  menuCard: {
+    position: "absolute",
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  menuRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  menuText: {
+    fontSize: 15,
+    fontWeight: "500",
+    fontFamily: FONT,
+  },
+
+  modalRoot: { flex: 1, justifyContent: "flex-end" },
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  sheetHandle: {
+    width: 42,
+    height: 5,
+    borderRadius: 4,
+    alignSelf: "center",
+    marginBottom: 16,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  sheetArt: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    backgroundColor: "#1c1c1e",
+  },
+  sheetHeaderText: { flex: 1, marginLeft: 14, minWidth: 0 },
+  sheetTitle: { fontSize: 15, fontWeight: "600", fontFamily: FONT },
+  sheetSub: { fontSize: 12.5, marginTop: 4, fontFamily: FONT },
+  sheetDivider: { height: StyleSheet.hairlineWidth, marginBottom: 4 },
+
+  option: {
+    minHeight: 52,
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  optionIcon: { width: 20, height: 20 },
+  optionText: { fontSize: 16, fontFamily: FONT },
+
+  subHeader: {
+    fontSize: 12.5,
+    fontFamily: FONT,
+    paddingHorizontal: 4,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  selectedSongBackground: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 48,
+    transform: [{ translateY: -3 }],
+    top: -4,
+    backgroundColor: "rgba(255, 255, 255, 0.19)",
+  },
+  noPlaylists: {
+    fontSize: 14,
+    textAlign: "center",
+    paddingVertical: 24,
+    fontFamily: FONT,
+  },
+  cancel: {
+    marginTop: 8,
+    paddingVertical: 14,
+    alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  cancelText: { fontSize: 16, fontFamily: FONT },
+});

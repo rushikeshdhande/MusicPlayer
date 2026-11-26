@@ -1,0 +1,123 @@
+diff --git a/node_modules/@rntp/player/src/remoteHandlers.ts b/node_modules/@rntp/player/src/remoteHandlers.ts
+index 8759797..c9a98f5 100644
+--- a/node_modules/@rntp/player/src/remoteHandlers.ts
++++ b/node_modules/@rntp/player/src/remoteHandlers.ts
+@@ -1,5 +1,11 @@
++
+ import { TrackPlayer } from './trackPlayerModule';
+-import type { RemoteHandlers } from './interfaces/RemoteHandlers';
++import type {
++  RemoteHandlers,
++  RemoteCommand,
++  RemoteSeekCommand,
++  RemoteSkipCommand,
++} from './interfaces/RemoteHandlers';
+ 
+ export const REMOTE_COMMAND_EVENT = 'event.remote-command';
+ 
+@@ -63,19 +69,24 @@ export function registerRemoteHandlers(handlers: RemoteHandlers): {
+       '@rntp/player: registerRemoteHandlers requires a platform adapter from 5.11.0 or later; update the native binary or web backend.'
+     );
+   }
++
+   const registration = {
+     token: String(++nextRegistration),
+     handlers: { ...handlers },
+   };
++
+   const keys = Object.keys(registration.handlers).filter(
+     (key) =>
+       typeof registration.handlers[key as keyof RemoteHandlers] === 'function'
+   );
++
+   active = registration;
+   TrackPlayer.setRemoteHandlers(registration.token, keys);
++
+   return {
+     remove() {
+       if (active !== registration) return;
++
+       active = undefined;
+       TrackPlayer.setRemoteHandlers(registration.token, []);
+     },
+@@ -83,10 +94,13 @@ export function registerRemoteHandlers(handlers: RemoteHandlers): {
+ }
+ 
+ export async function dispatchRemoteCommand(request: Request): Promise<void> {
+-  const handler =
++  const handlers =
+     active?.token === request.registration
+-      ? active.handlers[request.command]
++      ? active.handlers
+       : undefined;
++
++  const handler = handlers?.[request.command];
++
+   if (
+     !TrackPlayer.acceptRemoteCommand(
+       request.id,
+@@ -97,17 +111,55 @@ export async function dispatchRemoteCommand(request: Request): Promise<void> {
+   ) {
+     return;
+   }
++
+   let used = false;
++
++  const command: RemoteCommand = {
++    performDefault() {
++      if (used) return;
++
++      used = true;
++      TrackPlayer.performRemoteDefault(request.id);
++    },
++  };
++
+   try {
+-    await handler({
+-      position: request.position!,
+-      interval: request.interval!,
+-      performDefault() {
+-        if (used) return;
+-        used = true;
+-        TrackPlayer.performRemoteDefault(request.id);
+-      },
+-    });
++    switch (request.command) {
++      case 'seek': {
++        const seekCommand: RemoteSeekCommand = {
++          ...command,
++          position: request.position!,
++        };
++
++        await handlers!.seek!(seekCommand);
++        break;
++      }
++
++      case 'skipForward': {
++        const skipCommand: RemoteSkipCommand = {
++          ...command,
++          interval: request.interval!,
++        };
++
++        await handlers!.skipForward!(skipCommand);
++        break;
++      }
++
++      case 'skipBackward': {
++        const skipCommand: RemoteSkipCommand = {
++          ...command,
++          interval: request.interval!,
++        };
++
++        await handlers!.skipBackward!(skipCommand);
++        break;
++      }
++
++      default: {
++        await handlers![request.command]!(command);
++        break;
++      }
++    }
+   } catch (error) {
+     used = true;
+     TrackPlayer.consumeRemoteCommand(request.id);

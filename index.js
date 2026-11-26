@@ -1,0 +1,26 @@
+﻿// index.js
+import { registerRootComponent } from 'expo';
+import TrackPlayer from '@rntp/player';
+import App from './App';
+import { applyNotificationCommands } from './src/services/audio/notificationControls';
+
+TrackPlayer.registerPlaybackSession(async () => {
+  try {
+    await TrackPlayer.setupPlayer({
+      contentType: 'music',
+      handleAudioBecomingNoisy: true,
+      autoHandleInterruptions: true,
+      android: {
+        taskRemovedBehavior: 'continue',
+      },
+    });
+  } catch (err) {
+    console.log('[RNTP] setupPlayer skipped:', err?.message);
+  }
+
+  // âœ… same function as everywhere else -> Prev/Play/Next/Shuffle + Star
+  await applyNotificationCommands();
+  console.log('[RNTP] Commands registered');
+});
+
+registerRootComponent(App);
