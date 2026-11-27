@@ -122,7 +122,6 @@ const addedAt = (s: any): number => {
 const UNKNOWN_ARTIST = "various artists.";
 const UNKNOWN_ALBUM = "Untitled Album";
 
- 
 const shuffleArray = <T,>(arr: T[]): T[] => {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -133,12 +132,39 @@ const shuffleArray = <T,>(arr: T[]): T[] => {
 };
 
 const SITE_WORDS = [
-  "pagalnew", "pagalworld", "pagalfree", "pagalmovies", "pagalsong", "pagal",
-  "djmaza", "mrjatt", "mr-jatt", "songspk", "wapking", "webmusic", "djpunjab",
-  "djjohal", "mp3mad", "mp3song", "mymp3song", "freshmaza", "musicmaza",
-  "raagsong", "bollywoodmp3", "djyoungster", "jiosaavn", "hungama", "gaana",
-  "downloadming", "songsmp3", "sensongsmp3", "pendujatt", "jattmp3", "newmp3",
-  "mp3 download", "free download",
+  "pagalnew",
+  "pagalworld",
+  "pagalfree",
+  "pagalmovies",
+  "pagalsong",
+  "pagal",
+  "djmaza",
+  "mrjatt",
+  "mr-jatt",
+  "songspk",
+  "wapking",
+  "webmusic",
+  "djpunjab",
+  "djjohal",
+  "mp3mad",
+  "mp3song",
+  "mymp3song",
+  "freshmaza",
+  "musicmaza",
+  "raagsong",
+  "bollywoodmp3",
+  "djyoungster",
+  "jiosaavn",
+  "hungama",
+  "gaana",
+  "downloadming",
+  "songsmp3",
+  "sensongsmp3",
+  "pendujatt",
+  "jattmp3",
+  "newmp3",
+  "mp3 download",
+  "free download",
 ];
 const SITE_WORDS_RE = SITE_WORDS.map((w) =>
   w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*"),
@@ -598,10 +624,7 @@ function PickerSheet<K extends string>({
       onRequestClose={() => animateOut()}
     >
       <View style={styles.sheetRoot}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => animateOut()}
-        >
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => animateOut()}>
           <Animated.View
             style={[
               StyleSheet.absoluteFill,
@@ -625,7 +648,9 @@ function PickerSheet<K extends string>({
             {title}
           </Text>
 
-          <View style={[styles.popupDivider, { backgroundColor: borderColor }]} />
+          <View
+            style={[styles.popupDivider, { backgroundColor: borderColor }]}
+          />
 
           {options.map((opt) => {
             const selected = opt.key === selectedKey;
@@ -647,7 +672,9 @@ function PickerSheet<K extends string>({
                 >
                   {opt.label}
                 </Text>
-                {selected && <SheetIcon d={ICON_CHECK} size={22} color={accent} />}
+                {selected && (
+                  <SheetIcon d={ICON_CHECK} size={22} color={accent} />
+                )}
               </TouchableOpacity>
             );
           })}
@@ -803,14 +830,14 @@ export default function SongsScreen() {
 
   const DIVIDER_COLOR = isDark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.14)";
 
-const songs = useMediaStore((s) => s.songs);  
+  const songs = useMediaStore((s) => s.songs);
   const favorites = useMediaStore((s) => s.favoritesSong);
   const toggleFavorite = useMediaStore((s) => s.toggleSongFavorite);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const isPlayerPlaying = usePlayerStore((s) => s.isPlaying);
-
   const { scanAll } = useMediaScanner();
+
   const audio = useAudioPlayer() as any;
   const { loadAndPlay } = audio;
   const { artworkMap, remove: removeArtwork } = useArtworkCache(songs);
@@ -906,7 +933,6 @@ const songs = useMediaStore((s) => s.songs);
   const closeSort = useCallback(() => setSortVisible(false), []);
   const openFilter = useCallback(() => setFilterVisible(true), []);
   const closeFilter = useCallback(() => setFilterVisible(false), []);
-
   useEffect(() => {
     if (initialScanStarted.current) return;
     initialScanStarted.current = true;
@@ -917,15 +943,17 @@ const songs = useMediaStore((s) => s.songs);
     }
 
     setScanning(true);
+
     scanAll()
       .catch((error) => {
         console.error("[SongsScreen] Initial scan failed:", error);
       })
       .finally(() => {
-        if (mounted.current) setScanning(false);
+        if (mounted.current) {
+          setScanning(false);
+        }
       });
-  }, []);
-
+  }, [scanAll, songs.length]);
   useEffect(() => {
     if (songs.length > 0) setScanning(false);
   }, [songs.length]);
@@ -979,7 +1007,7 @@ const songs = useMediaStore((s) => s.songs);
 
   const filteredSongs = useMemo(() => {
     const query = search.trim().toLowerCase();
- const allSongs = songs;
+    const allSongs = songs;
 
     let list = allSongs.map((song) => {
       const rawArtist = cleanSiteName((song as any).artist, false);
@@ -1047,7 +1075,16 @@ const songs = useMediaStore((s) => s.songs);
 
       return cmp(a.title, b.title);
     });
-  }, [songs, search, artworkMap, tagData, pinnedIds, sortBy, filterBy, favorites]);
+  }, [
+    songs,
+    search,
+    artworkMap,
+    tagData,
+    pinnedIds,
+    sortBy,
+    filterBy,
+    favorites,
+  ]);
 
   const onRefresh = useCallback(async () => {
     if (refreshBusy.current) return;
@@ -1078,8 +1115,6 @@ const songs = useMediaStore((s) => s.songs);
 
   const playSong = useCallback(
     async (song: Song) => {
-     
-
       const playable = filteredSongs;
       const index = playable.findIndex((item) => item.id === song.id);
 
@@ -1244,7 +1279,7 @@ const songs = useMediaStore((s) => s.songs);
             } catch (e) {
               console.log("[SongsScreen] TrackPlayer.stop error:", e);
             }
-                      try {
+            try {
               await (TrackPlayer as any).removeUpcomingTracks?.();
             } catch {}
 
@@ -1286,7 +1321,6 @@ const songs = useMediaStore((s) => s.songs);
   const confirmDelete = useCallback(
     (song: Song) => {
       if (!song || actionBusy) return;
-     
 
       Alert.alert(
         "Delete song?",
@@ -1304,7 +1338,7 @@ const songs = useMediaStore((s) => s.songs);
     [actionBusy, performDelete],
   );
 
-   useEffect(() => {
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -1356,7 +1390,6 @@ const songs = useMediaStore((s) => s.songs);
 
   const playNext = useCallback(
     (song: Song) => {
- 
       const st: any = usePlayerStore.getState();
       if (!st.currentTrack) {
         playSong(song);
@@ -1387,7 +1420,6 @@ const songs = useMediaStore((s) => s.songs);
 
   const addToQueue = useCallback(
     (song: Song) => {
- 
       const st: any = usePlayerStore.getState();
       if (!st.currentTrack) {
         playSong(song);

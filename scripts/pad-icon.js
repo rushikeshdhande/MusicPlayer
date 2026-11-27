@@ -8,8 +8,8 @@ const ROOT = path.resolve(__dirname, '..');
 const INPUT = path.join(
   ROOT,
   'assets',
-  'icons',
-  'AppLogo.png'
+  'images',
+  'icon.png'
 );
 
 const OUTPUT = path.join(

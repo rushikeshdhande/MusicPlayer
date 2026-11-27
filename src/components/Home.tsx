@@ -74,9 +74,7 @@ const EMPTY_FAV: Record<string, boolean> = {};
 
 const NO_ALBUM_RE =
   /^(<?\s*(unknown(\s+album)?|n\/?a|untitled|various(\s+artists?)?|none|null|no\s+album|-+)\s*>?)$/i;
-const NO_ARTIST_RE =
-  /^(<?\s*(unknown(\s+artist)?|n\/?a|various(\s+artists?)?|none|null|no\s+artist|-+)\s*>?)$/i;
-const NO_TITLE_RE =
+ const NO_TITLE_RE =
   /^(<?\s*(unknown(\s+song)?|n\/?a|untitled|none|null|-+)\s*>?)$/i;
 
 const stripSiteSuffix = (raw: string): string => {
@@ -138,21 +136,10 @@ const TOP_INFO_BG_ALPHA = 0.9;
 const TOP_SHADOW_OPACITY = 0.55;
 const TOP_SHADOW_RADIUS = 8;
 const TOP_FADE_START = 0.6;
-const ART_WAIT_MS = 500;
 const EMPTY: any[] = [];
 
-type TagData = {
-  title?: string;
-  artist?: string;
-  albumArtist?: string;
-  album?: string;
-};
-
-const TAG_CACHE: Record<string, TagData> = {};
-const REQUESTED_TAG_IDS = new Set<string>();
 const ART_KEEP: Record<string, string> = {};
-let ALL_TAGS_LOADED = false;
-let ALL_ART_SETTLED = false;
+
 let SCAN_STARTED = false;
 
 const DEFAULT_COLORS = {
@@ -848,70 +835,16 @@ export default function HomeScreen() {
       mounted.current = false;
     };
   }, []);
-
-  const [scanning, setScanning] = useState(songs.length === 0 && !SCAN_STARTED);
-  const [refreshing, setRefreshing] = useState(false);
+const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshing] = useState(false);
   const scanStarted = useRef(SCAN_STARTED);
 
-  const [metaReady, setMetaReady] = useState(ALL_TAGS_LOADED);
-  const [artSettled, setArtSettled] = useState(ALL_ART_SETTLED);
-
-  useEffect(() => {
-    if (metaReady) ALL_TAGS_LOADED = true;
-  }, [metaReady]);
-  useEffect(() => {
-    if (artSettled) ALL_ART_SETTLED = true;
-  }, [artSettled]);
-
-  useEffect(() => {
-    if (songs.length > 0) {
-      setScanning(false);
-      return;
-    }
-    if (SCAN_STARTED) {
-      setScanning(false);
-      return;
-    }
-    SCAN_STARTED = true;
-    scanStarted.current = true;
-    setScanning(true);
-    Promise.resolve(scanAll?.())
-      .catch(() => {})
-      .finally(() => {
-        if (mounted.current) setScanning(false);
-      });
-  }, [songs.length]); // eslint-disable-line
-
+ 
   useEffect(() => {
     Object.keys(artworkMap).forEach((id) => {
       const uri = artworkMap[id];
       if (uri) ART_KEEP[id] = uri;
     });
   }, [artworkMap]);
-
-  useEffect(() => {
-    if (ALL_ART_SETTLED) {
-      if (!artSettled) setArtSettled(true);
-      return;
-    }
-    if (songs.length === 0 || artSettled) return;
-    const allHaveArt = songs.every(
-      (s: any) => s.artwork || artworkMap[s.id] || ART_KEEP[s.id],
-    );
-    if (allHaveArt) {
-      setArtSettled(true);
-      return;
-    }
-    const t = setTimeout(() => {
-      if (mounted.current) setArtSettled(true);
-    }, ART_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [songs, artworkMap, artSettled]);
-
-  const [tagCache, setTagCache] = useState<Record<string, TagData>>(() => ({
-    ...TAG_CACHE,
-  }));
-  const requestedTagIds = useRef(REQUESTED_TAG_IDS);
 
   const prevSongIds = useRef<Set<string>>(new Set());
 
@@ -979,11 +912,9 @@ export default function HomeScreen() {
     () =>
       songs.map((s: any) => {
         const id = s.id || s._id;
-        const tag = tagCache[id] || {};
 
         const rawTitle = String(
-          (tag.title && tag.title.trim()) ||
-            (s.title && String(s.title).trim()) ||
+          (s.title && String(s.title).trim()) ||
             (s.filename
               ? String(s.filename)
                   .replace(/\.[^/.]+$/, "")
@@ -992,10 +923,6 @@ export default function HomeScreen() {
             "",
         );
 
-        // â”€â”€ Catalog fallback (remote songs) â”€â”€
-        // RemoteAlbum has NO `artist` / `albumArtist` on the wrapper â€” those
-        // live on each song. Read them only from `catalogSong`. `catalogAlbum.name`
-        // is the album title, used below for `album`.
         const catalogAlbum = REMOTE_ALBUMS.find((a) =>
           a.songs.some(
             (r) =>
@@ -1003,33 +930,32 @@ export default function HomeScreen() {
               String(r.numericId) === String(s.id),
           ),
         );
+
         const catalogSong = catalogAlbum?.songs.find(
           (r) =>
             String(r.id) === String(s.id) ||
             String(r.numericId) === String(s.id),
         );
+
+        const parsed = parseArtistTitle(rawTitle);
+
         const albumArtist = pickArtist(
-          tag.albumArtist,
           s.albumArtist,
           (catalogSong as any)?.albumArtist,
           (catalogAlbum as any)?.artist,
         );
 
         const artist = resolveDisplayArtist(
-          [tag.artist, s.artist, (catalogSong as any)?.artist], // song artist first
-          [albumArtist], // then album artist
+          [s.artist, (catalogSong as any)?.artist, parsed.artist],
+          [albumArtist],
         );
 
-        const parsed = parseArtistTitle(rawTitle);
-
         const title =
-          cleanSiteName(tag.title) ||
           parsed.title ||
-          cleanSiteName(s.title) ||
+          cleanSiteName(rawTitle) ||
           "Unknown song";
 
         const album =
-          cleanSiteName(tag.album, false) ||
           catalogAlbum?.name ||
           cleanSiteName(s.album, false) ||
           "";
@@ -1044,7 +970,7 @@ export default function HomeScreen() {
           artwork: s.artwork ?? s.artworkUri ?? artworkMap[id] ?? ART_KEEP[id],
         };
       }),
-    [songs, artworkMap, tagCache],
+    [songs, artworkMap],
   );
 
   // â”€â”€ ONLY REMOTE SONGS â”€â”€
@@ -1129,7 +1055,7 @@ export default function HomeScreen() {
       .slice(0, 4)
       .map(([name]) => name);
   }, [remoteSongs, playCounts]);
- 
+
   const recentlyPlayed = useMemo(() => {
     const out: any[] = [];
     for (const it of recentItems) {
@@ -1192,57 +1118,57 @@ export default function HomeScreen() {
     nav.navigate("YourEssentials");
   }, [nav]);
 
-const openAlbum = useCallback(
-  (pick: any) => {
-    const albumName = String(pick.album || "").trim();
-    if (!albumName) {
-      showToast("Album info unavailable");
-      return;
-    }
+  const openAlbum = useCallback(
+    (pick: any) => {
+      const albumName = String(pick.album || "").trim();
+      if (!albumName) {
+        showToast("Album info unavailable");
+        return;
+      }
 
-    const sameAlbum = remoteSongs.filter(
-      (s: any) =>
-        String(s.album || "")
-          .trim()
-          .toLowerCase() === albumName.toLowerCase(),
-    );
+      const sameAlbum = remoteSongs.filter(
+        (s: any) =>
+          String(s.album || "")
+            .trim()
+            .toLowerCase() === albumName.toLowerCase(),
+      );
 
-    // ── Resolve album artist from every available source ──────────
-    const storeAlbumArtist =
-      sameAlbum.find((s: any) => s.albumArtist)?.albumArtist ?? "";
+      // ── Resolve album artist from every available source ──────────
+      const storeAlbumArtist =
+        sameAlbum.find((s: any) => s.albumArtist)?.albumArtist ?? "";
 
-    const catalogAlbum = REMOTE_ALBUMS.find(
-      (a) =>
-        String(a.name).trim().toLowerCase() === albumName.toLowerCase() ||
-        a.songs.some(
-          (r) =>
-            String(r.id) === String(pick.id) ||
-            String(r.numericId) === String(pick.id),
-        ),
-    );
+      const catalogAlbum = REMOTE_ALBUMS.find(
+        (a) =>
+          String(a.name).trim().toLowerCase() === albumName.toLowerCase() ||
+          a.songs.some(
+            (r) =>
+              String(r.id) === String(pick.id) ||
+              String(r.numericId) === String(pick.id),
+          ),
+      );
 
-    const albumArtist =
-      resolveArtistName({
-        taggedAlbumArtist: pick.albumArtist,
-        storeAlbumArtist,
-        catalogAlbumArtist: (catalogAlbum as any)?.artist,
-        taggedArtist: pick.artist,
-        storeArtist: sameAlbum.find((s: any) => s.artist)?.artist,
-      }) || UNKNOWN_ARTIST;
+      const albumArtist =
+        resolveArtistName({
+          taggedAlbumArtist: pick.albumArtist,
+          storeAlbumArtist,
+          catalogAlbumArtist: (catalogAlbum as any)?.artist,
+          taggedArtist: pick.artist,
+          storeArtist: sameAlbum.find((s: any) => s.artist)?.artist,
+        }) || UNKNOWN_ARTIST;
 
-    const albumSongs = sameAlbum.map((s: any) => ({ ...s, albumArtist }));
-    const songIds = albumSongs.map((s: any) => s.id).filter(Boolean);
+      const albumSongs = sameAlbum.map((s: any) => ({ ...s, albumArtist }));
+      const songIds = albumSongs.map((s: any) => s.id).filter(Boolean);
 
-    nav.navigate("AlbumDetails", {
-      albumName,
-      albumArtist,
-      songIds,
-      songs: albumSongs,
-      artwork: pick.artwork ?? undefined,
-    });
-  },
-  [remoteSongs, nav],
-);
+      nav.navigate("AlbumDetails", {
+        albumName,
+        albumArtist,
+        songIds,
+        songs: albumSongs,
+        artwork: pick.artwork ?? undefined,
+      });
+    },
+    [remoteSongs, nav],
+  );
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const onScroll = useMemo(
@@ -1259,35 +1185,36 @@ const openAlbum = useCallback(
   const topCardImgH = topCardW;
   const topCardH = topCardImgH + TOP_INFO_H;
 
-  const showLoading =
-    scanning || (songs.length > 0 && !ALL_TAGS_LOADED && !ALL_ART_SETTLED);
+  const showLoading = scanning;
   const showRecent = !showLoading && recentlyPlayed.length > 0;
   const moreLike = useMemo(() => {
-// most played album = album with the highest total play count
-const albumPlays = new Map<string, { plays: number; song: any }>();
-remoteSongs.forEach((s: any) => {
-  const k = String(s.album || "").trim().toLowerCase();
-  const c = playCounts[s.id] ?? 0;
-  if (!k || c <= 0) return;
-  const cur = albumPlays.get(k);
-  if (!cur) {
-    albumPlays.set(k, { plays: c, song: s });
-  } else {
-    cur.plays += c;
-    // keep a song with artwork as the album's representative
-    if (!cur.song.artwork && s.artwork) cur.song = s;
-  }
-});
+    // most played album = album with the highest total play count
+    const albumPlays = new Map<string, { plays: number; song: any }>();
+    remoteSongs.forEach((s: any) => {
+      const k = String(s.album || "")
+        .trim()
+        .toLowerCase();
+      const c = playCounts[s.id] ?? 0;
+      if (!k || c <= 0) return;
+      const cur = albumPlays.get(k);
+      if (!cur) {
+        albumPlays.set(k, { plays: c, song: s });
+      } else {
+        cur.plays += c;
+        // keep a song with artwork as the album's representative
+        if (!cur.song.artwork && s.artwork) cur.song = s;
+      }
+    });
 
-let seedSong: any = null;
-let best = 0;
-albumPlays.forEach((v) => {
-  if (v.plays > best) {
-    best = v.plays;
-    seedSong = v.song;
-  }
-});
-if (!seedSong) return null;
+    let seedSong: any = null;
+    let best = 0;
+    albumPlays.forEach((v) => {
+      if (v.plays > best) {
+        best = v.plays;
+        seedSong = v.song;
+      }
+    });
+    if (!seedSong) return null;
     const keyOf = (s: any) =>
       String(s.album || "")
         .trim()
@@ -1319,7 +1246,7 @@ if (!seedSong) return null;
       .map((x) => x.s);
 
     return albums.length > 0 ? { seed: seedSong, albums } : null;
-}, [playCounts, remoteSongs]);
+  }, [playCounts, remoteSongs]);
 
   const showMoreLike = !showLoading && !!moreLike;
   const newReleases = useMemo(() => {
@@ -1409,16 +1336,14 @@ if (!seedSong) return null;
   const handleRefresh = useCallback(async () => {
     if (refreshing) return;
     setRefreshing(true);
+
     try {
-      ALL_TAGS_LOADED = false;
-      await scanAll?.();
       setShuffleSeed(Math.floor(Math.random() * 1e9));
       topScrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
       showToast("Refreshed");
     } catch (e) {
       showToast("Could not refresh");
     } finally {
-      ALL_TAGS_LOADED = true;
       if (mounted.current) setRefreshing(false);
     }
   }, [refreshing, scanAll]);
@@ -1752,7 +1677,7 @@ if (!seedSong) return null;
                   <ChevronRightIcon size={20} color={COLORS.textSecondary} />
                 </View>
               </TouchableOpacity>
-       {renderRecentRow(recentlyPlayed)}
+              {renderRecentRow(recentlyPlayed)}
             </>
           )}
           {showMoreLike && moreLike && (
@@ -1774,10 +1699,10 @@ if (!seedSong) return null;
                 />
                 <View style={styles.moreLikeTextWrap}>
                   <Text style={styles.moreLikeLabel}>More Like</Text>
-<Text numberOfLines={3} style={styles.moreLikeTitle}>
-  {moreLike.seed.album}
-     <ChevronRightIcon size={20} color={COLORS.textSecondary} />
-</Text>
+                  <Text numberOfLines={3} style={styles.moreLikeTitle}>
+                    {moreLike.seed.album}
+                    <ChevronRightIcon size={20} color={COLORS.textSecondary} />
+                  </Text>
                 </View>
               </TouchableOpacity>
               {renderAlbumRow(moreLike.albums)}
@@ -2092,10 +2017,10 @@ const createStyles = (COLORS: any) =>
       fontFamily: FONT,
     },
     moreLikeChevron: {
-  color: COLORS.textSecondary,
-  fontSize: 24,
-  fontWeight: "700",
-},
+      color: COLORS.textSecondary,
+      fontSize: 24,
+      fontWeight: "700",
+    },
     empty: {
       color: COLORS.textSecondary,
       fontSize: 15,
@@ -2104,4 +2029,3 @@ const createStyles = (COLORS: any) =>
       fontFamily: FONT,
     },
   });
-
