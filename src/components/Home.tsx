@@ -34,25 +34,25 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import Header from "./Header";
 import { ScreenLoader } from "./Loader";
 import TopStatusGlass from "./TopStatusGlass";
-import { useTheme } from "../hooks/useTheme";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
+import { useTheme } from "../core/hooks/useTheme";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useMediaScanner } from "../hooks/useMediaScanner";
-import { useMediaStore } from "../stores/mediaStore";
-import { usePlayerStore } from "../stores/playerStore";
-import { usePlayHistoryStore } from "../stores/playHistoryStore";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { useVideoStore } from "../stores/videoStore";
-import { useUserStore } from "../stores/userStore";
-import { MUSIC_VIDEOS } from "../data/musicVideos";
-import { showToast } from "../utils/toast";
+import { useMediaScanner } from "../core/hooks/useMediaScanner";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { usePlayHistoryStore } from "../core/stores/playHistoryStore";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { useVideoStore } from "../core/stores/videoStore";
+import { useUserStore } from "../core/stores/userStore";
+import { MUSIC_VIDEOS } from "../core/data/musicVideos";
+import { showToast } from "../core/utils/toast";
 import {
   cleanSiteName,
   isUnknownArtist,
   UNKNOWN_ARTIST,
-} from "../utils/cleanSiteName";
-import { resolveArtistName } from "../utils/resolveArtist";
-import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
+} from "../core/utils/cleanSiteName";
+import { resolveArtistName } from "../core/utils/resolveArtist";
+import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
 
 const VIDEO_BY_ID: Record<string, any> = {};
 MUSIC_VIDEOS.forEach((v: any) => {

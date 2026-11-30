@@ -26,35 +26,35 @@ import {
   Share,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { openAlbumDetails } from "../navigation/navigationService";
+import { openAlbumDetails } from "../core/navigation/navigationService";
 import { getColors } from "react-native-image-colors";
 import { VideoView } from "expo-video";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { usePlayerStore } from "../stores/playerStore";
-import { useMediaStore } from "../stores/mediaStore";
-import { useVideoStore } from "../stores/videoStore";
-import { useVideoBridge } from "../stores/videoPlayerBridge";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useVideoStore } from "../core/stores/videoStore";
+import { useVideoBridge } from "../core/stores/videoPlayerBridge";
 import TrackPlayer, { usePlaybackState } from "@rntp/player";
-import { useSettingsStore } from "../stores/settingsStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useTheme } from "../hooks/useTheme";
+import { useSettingsStore } from "../core/stores/settingsStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useTheme } from "../core/hooks/useTheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScrollView } from "react-native";
-import { readId3Tags, isUnknownArtist, SongTags } from "../utils/id3Tags";
-import { showToast } from "../utils/toast";
-import { waitForPlayerSetup } from "../services/audio/playerSetup";
+import { readId3Tags, isUnknownArtist, SongTags } from "../core/utils/id3Tags";
+import { showToast } from "../core/utils/toast";
+import { waitForPlayerSetup } from "../core/services/audio/playerSetup";
 import {
   getCachedTags,
   getCachedArtwork,
   hasCachedTags,
   readAndCacheTags,
-} from "../services/audioTags/tagService";
+} from "../core/services/audioTags/tagService";
 
-import { shareSong, shareMusicVideo } from "../utils/shareUrl";
+import { shareSong, shareMusicVideo } from "../core/utils/shareUrl";
 import {
   playerExpansionProgress,
   playerExpansionShared,
-} from "../navigation/playerAnimation";
+} from "../core/navigation/playerAnimation";
 import { PlayIcon, PauseIcon, ForwardIcon } from "../icons/Icons";
 import { ExpandIcon } from "../icons/VideoIcons";
 import { SleepTimerSheet, useSleepTimer, formatTimer } from "./SleepTimer";
@@ -65,13 +65,13 @@ import {
   RadioStopIcon,
   radioFallbackColor,
 } from "./RadioExpanded";
-import { useRadioStore } from "../stores/radioStore";
+import { useRadioStore } from "../core/stores/radioStore";
 import {
   toggleRadioPlayback,
   pauseRadio,
   radioSubtitle,
   radioStationToSong,
-} from "../services/radio/radioPlayer";
+} from "../core/services/radio/radioPlayer";
 import { SF, sfFont } from "./playerShared";
 import Svg, {
   Defs,

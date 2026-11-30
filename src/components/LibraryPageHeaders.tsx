@@ -23,11 +23,11 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { useTheme } from "../hooks/useTheme";
-import { showToast } from "../utils/toast";
-import { APP_FONT_FAMILY } from "../utils/globalFont";
+import { useTheme } from "../core/hooks/useTheme";
+import { showToast } from "../core/utils/toast";
+import { APP_FONT_FAMILY } from "../core/utils/globalFont";
 import { GlassBG } from "./GlassCard";
-import { blurTargetRef } from "../navigation/blurTarget";
+import { blurTargetRef } from "../core/navigation/blurTarget";
 
 const BACK_ICON = require("../../assets/icons/backicon.png");
 const FONT = APP_FONT_FAMILY || "sans-serif";

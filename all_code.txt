@@ -1,0 +1,490 @@
+﻿=== E:\Music\mobile\app.json ===
+{
+  "expo": {
+    "name": "Music",
+    "slug": "local-music-video-player",
+    "scheme": "musicrushi",
+    "version": "1.1.4",
+    "runtimeVersion": "1.1.4",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/icon.png",
+    "android": {
+      "package": "com.netease.cloudmusic",
+      "versionCode": 15,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/applogo-adaptive.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.WAKE_LOCK",
+        "android.permission.CAMERA",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_VIDEO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "music-rushi.vercel.app",
+              "pathPrefix": "/in/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.localmedia.player",
+      "supportsTablet": true,
+      "buildNumber": "7",
+      "associatedDomains": [
+        "applinks:music-rushi.vercel.app"
+      ],
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
+    },
+    "plugins": [
+      "expo-updates",
+      "expo-media-library",
+      "expo-notifications",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class expo.modules.** { *; }\n-keep class com.facebook.react.** { *; }\n-keep class com.swmansion.reanimated.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.rntp.player.** { *; }\n-keep class com.reactnative.** { *; }\n-dontwarn okhttp3.**\n-dontwarn okio.**\n-dontwarn javax.annotation.**\n-dontwarn kotlinx.**"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow $(PRODUCT_NAME) to access your photos to set a playlist cover.",
+          "cameraPermission": "Allow $(PRODUCT_NAME) to use your camera to set a playlist cover.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true,
+          "supportsPictureInPicture": true
+        }
+      ],
+      "./plugins/withNotificationIcons"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2fcfa3d1-564b-4fc2-9712-8ed2f44869b3"
+      },
+      "portfolioUrl": "https://rushikeshdhande.in/"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2fcfa3d1-564b-4fc2-9712-8ed2f44869b3",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    }
+  }
+}
+
+=== E:\Music\mobile\App.tsx ===
+import React, { useEffect } from "react";
+import { Platform, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import * as Notifications from "expo-notifications";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import "./global.css";
+import RootNavigator from "./src/core/navigation/RootNavigator";
+import { useTheme } from "./src/core/hooks/useTheme";
+import { useMediaSessionSync } from "./src/core/hooks/useMediaSessionSync";
+import { useNotificationActions } from "./src/core/hooks/useNotificationActions";
+import { applyGlobalFont } from "./src/core/utils/globalFont";
+import OtaUpdater from "./scripts/OtaUpdater";
+import { PlaybackSync } from "./src/core/hooks/useAudioPlayer";
+import {
+  setupDeleteNotificationChannel,
+  registerDeleteNotificationEvents,
+} from "./src/core/services/notifications/deleteNotificationService";
+import { startPlayLogRecorder } from "./src/core/services/playLogRecorder";
+applyGlobalFont();
+startPlayLogRecorder();
+export default function App() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <Inner />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function Inner() {
+  const theme = useTheme();
+
+  // Player / notification sync hooks
+  useMediaSessionSync(); // system media card / lock-screen metadata
+  useNotificationActions(); // custom notification buttons (Favourite / Shuffle)
+
+  // Notification setup - never let it throw synchronously,
+  // and always request permission on Android.
+  useEffect(() => {
+    setupDeleteNotificationChannel().catch((e) =>
+      console.warn("[App] setupDeleteNotificationChannel failed:", e),
+    );
+
+    try {
+      registerDeleteNotificationEvents();
+    } catch (e) {
+      console.warn("[App] registerDeleteNotificationEvents failed:", e);
+    }
+
+    if (Platform.OS !== "android") return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const cur = await Notifications.getPermissionsAsync();
+        if (cancelled) return;
+        if (!cur.granted && cur.canAskAgain) {
+          await Notifications.requestPermissionsAsync();
+        }
+      } catch (e) {
+        console.warn("[App] notification permission request failed:", e);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
+
+      <OtaUpdater />
+      <PlaybackSync />
+
+      <View style={{ flex: 1 }}>
+        <RootNavigator />
+      </View>
+    </View>
+  );
+}
+
+=== E:\Music\mobile\babel.config.js ===
+// E:\Music\mobile\babel.config.js
+module.exports = function (api) {
+  api.cache(true);
+  return {
+    presets: [
+      ["babel-preset-expo", { jsxImportSource: "nativewind" }],
+      "nativewind/babel",
+    ],
+    plugins: [
+      // MUST be last — Reanimated plugin must be at the end
+      "react-native-reanimated/plugin",
+    ],
+  };
+};
+
+
+=== E:\Music\mobile\eas.json ===
+
+{
+  "cli": {
+    "version": ">= 5.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "env": {
+        "APP_VARIANT": "development"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "env": {
+        "APP_VARIANT": "production"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "production": {
+      "channel": "production",
+      "env": {
+        "APP_VARIANT": "production"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "production-aab": {
+      "extends": "production",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
+
+
+=== E:\Music\mobile\global.d.ts ===
+declare module "*.css";
+
+=== E:\Music\mobile\index.js ===
+// index.js
+import { registerRootComponent } from 'expo';
+import TrackPlayer from '@rntp/player';
+import App from './App';
+import { applyNotificationCommands } from './src/core/services/audio/notificationControls';
+
+TrackPlayer.registerPlaybackSession(async () => {
+  try {
+    await TrackPlayer.setupPlayer({
+      contentType: 'music',
+      handleAudioBecomingNoisy: true,
+      autoHandleInterruptions: true,
+      android: {
+        taskRemovedBehavior: 'continue',
+      },
+    });
+  } catch (err) {
+    console.log('[RNTP] setupPlayer skipped:', err?.message);
+  }
+
+  // âœ… same function as everywhere else -> Prev/Play/Next/Shuffle + Star
+  await applyNotificationCommands();
+  console.log('[RNTP] Commands registered');
+});
+
+registerRootComponent(App);
+
+
+=== E:\Music\mobile\metro.config.js ===
+// E:\Music\mobile\metro.config.js
+const { getDefaultConfig } = require("expo/metro-config");
+const { withNativeWind } = require("nativewind/metro");
+
+const config = getDefaultConfig(__dirname);
+
+// SVG transformer
+config.transformer.babelTransformerPath = require.resolve(
+  "react-native-svg-transformer"
+);
+config.resolver.assetExts = config.resolver.assetExts.filter(
+  (ext) => ext !== "svg"
+);
+config.resolver.sourceExts = [...config.resolver.sourceExts, "svg"];
+
+module.exports = withNativeWind(config, {
+  input: "./global.css",
+  configPath: "./tailwind.config.js",
+});
+
+
+=== E:\Music\mobile\nativewind-env.d.ts ===
+/// <reference types="nativewind/types" />
+
+=== E:\Music\mobile\package.json ===
+{
+  "name": "rushi-music",
+  "version": "1.1.1",
+  "main": "index.js",
+  "private": true,
+  "expo": {
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "enabled": false
+      },
+      "appConfigFieldsNotSyncedCheck": {
+        "enabled": false
+      }
+    },
+    "install": {
+      "exclude": [
+        "typescript"
+      ]
+    }
+  },
+  "scripts": {
+    "postinstall": "patch-package",
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "prebuild": "expo prebuild --clean",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-navigation/bottom-tabs": "^7.20.0",
+    "@react-navigation/native": "^7.5.0",
+    "@react-navigation/native-stack": "^7.20.0",
+    "@rntp/player": "^5.13.0",
+    "babel-preset-expo": "~57.0.0",
+    "expo": "~57.0.0",
+    "expo-application": "~57.0.3",
+    "expo-asset": "~57.0.21",
+    "expo-blur": "~57.0.3",
+    "expo-build-properties": "~57.0.24",
+    "expo-constants": "~57.0.24",
+    "expo-dev-client": "~57.0.21",
+    "expo-device": "~57.0.2",
+    "expo-file-system": "~57.0.7",
+    "expo-font": "~57.0.4",
+    "expo-image-picker": "~57.0.21",
+    "expo-intent-launcher": "~57.0.1",
+    "expo-linear-gradient": "~57.0.2",
+    "expo-media-library": "~57.0.6",
+    "expo-notifications": "~57.0.25",
+    "expo-screen-orientation": "~57.0.3",
+    "expo-sharing": "~57.0.26",
+    "expo-splash-screen": "~57.0.11",
+    "expo-status-bar": "~57.0.1",
+    "expo-system-ui": "~57.0.4",
+    "expo-updates": "~57.0.28",
+    "expo-video": "~57.0.5",
+    "nativewind": "^4.2.7",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-draggable-flatlist": "^4.0.3",
+    "react-native-gesture-handler": "~2.32.0",
+    "react-native-image-colors": "^2.6.1",
+    "react-native-reanimated": "4.5.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
+    "react-native-web": "^0.21.2",
+    "react-native-worklets": "0.10.1",
+    "tailwindcss": "3.4.17",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@react-native-community/cli": "^10.2.7",
+    "@types/react": "~19.2.4",
+    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@typescript-eslint/parser": "^8.73.0",
+    "eslint": "^8.57.1",
+    "eslint-plugin-unused-imports": "^4.4.1",
+    "patch-package": "^8.0.1",
+    "react-native-svg-transformer": "^1.5.3",
+    "react-refresh": "^0.14.2",
+    "sharp": "^0.35.5",
+    "typescript": "~5.9.2"
+  },
+  "overrides": {
+    "expo-file-system": "$expo-file-system"
+  }
+}
+
+
+=== E:\Music\mobile\tailwind.config.js ===
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: [
+    "./App.{js,jsx,ts,tsx}",
+    "./src/**/*.{js,jsx,ts,tsx}",
+  ],
+  presets: [require("nativewind/preset")],
+  theme: {
+    extend: {
+      colors: {
+        background: "var(--color-background)",
+        surface: "var(--color-surface)",
+        line: "var(--color-border)",
+        content: "var(--color-text)",
+        muted: "var(--color-text-secondary)",
+        primary: "var(--color-primary)",
+      },
+    },
+  },
+  plugins: [],
+};
+
+=== E:\Music\mobile\tsconfig.json ===
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "jsx": "react-native",
+    "types": ["nativewind/types"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "App.tsx",
+    "index.js",
+    "global.d.ts",
+    "nativewind-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "android",
+    "ios",
+    "dist",
+    "_backup",
+    "**/node_modules/**"
+  ]
+}
+

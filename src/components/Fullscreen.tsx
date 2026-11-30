@@ -16,11 +16,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VideoView } from "expo-video";
-import { usePlayerStore } from "../stores/playerStore";
-import { useVideoBridge } from "../stores/videoPlayerBridge";
-import { useTheme } from "../hooks/useTheme";
-import { formatDuration } from "../utils/formatDuration";
-import { showToast } from "../utils/toast";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useVideoBridge } from "../core/stores/videoPlayerBridge";
+import { useTheme } from "../core/hooks/useTheme";
+import { formatDuration } from "../core/utils/formatDuration";
+import { showToast } from "../core/utils/toast";
 import {
   PlayIcon,
   PauseIcon,

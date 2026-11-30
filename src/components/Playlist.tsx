@@ -24,9 +24,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 
-import { useTheme } from "../hooks/useTheme";
-import { usePlayerStore } from "../stores/playerStore";
-import { showToast } from "../utils/toast";
+import { useTheme } from "../core/hooks/useTheme";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { showToast } from "../core/utils/toast";
 import LibraryPageHeaders from "./LibraryPageHeaders";
 import { UserPlaylistIcon } from "../icons/Icons";
 

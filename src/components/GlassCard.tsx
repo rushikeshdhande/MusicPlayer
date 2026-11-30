@@ -2,8 +2,8 @@
 import React from "react";
 import { View, StyleSheet, type ViewStyle } from "react-native";
 import * as ExpoBlur from "expo-blur";
-import { useTheme } from "../hooks/useTheme";
-import type { GlassSettings } from "../hooks/useTheme";
+import { useTheme } from "../core/hooks/useTheme";
+import type { GlassSettings } from "../core/hooks/useTheme";
 
 const BlurView = ExpoBlur.BlurView;
 const BlurTargetView: React.ComponentType<any> | undefined = (ExpoBlur as any)

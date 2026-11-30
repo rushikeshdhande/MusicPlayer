@@ -24,15 +24,15 @@ import Svg, { Path } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { vars } from "nativewind";
 
-import { useTheme } from "../hooks/useTheme";
+import { useTheme } from "../core/hooks/useTheme";
 import TopStatusGlass from "./TopStatusGlass";
-import { useMediaStore } from "../stores/mediaStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { showToast } from "../utils/toast";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { showToast } from "../core/utils/toast";
 
-import { MUSIC_VIDEOS, MusicVideo } from "../data/musicVideos";
-import { useVideoStore } from "../stores/videoStore";
+import { MUSIC_VIDEOS, MusicVideo } from "../core/data/musicVideos";
+import { useVideoStore } from "../core/stores/videoStore";
 
 const DEFAULT_COLORS = {
   background: "#000000",

@@ -23,7 +23,7 @@ import {
   LayoutAnimation,
   Easing,
 } from "react-native";
-import { getCachedTags } from "../services/audioTags/tagService";
+import { getCachedTags } from "../core/services/audioTags/tagService";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DraggableFlatList, {
@@ -36,18 +36,18 @@ import * as ImagePicker from "expo-image-picker";
 import TrackPlayer from "@rntp/player";
 import Header from "./Header";
 import TopStatusGlass from "./TopStatusGlass";
-import { useTheme } from "../hooks/useTheme";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useMediaStore } from "../stores/mediaStore";
-import { usePlayerStore } from "../stores/playerStore";
-import { useMediaScanner } from "../hooks/useMediaScanner";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { useId3Tags } from "../hooks/useId3Tags";
-import { showToast } from "../utils/toast";
-import { resolveDisplayArtist } from "../utils/cleanSiteName";
-import { resolveArtistName } from "../utils/resolveArtist";
+import { useTheme } from "../core/hooks/useTheme";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useMediaScanner } from "../core/hooks/useMediaScanner";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { useId3Tags } from "../core/hooks/useId3Tags";
+import { showToast } from "../core/utils/toast";
+import { resolveDisplayArtist } from "../core/utils/cleanSiteName";
+import { resolveArtistName } from "../core/utils/resolveArtist";
 import { UserPlaylistIcon } from "../icons/Icons";
-import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
+import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
 const FONT = "sans-serif";
 
 // ✅ Stable empty references — prevents Zustand selector loops

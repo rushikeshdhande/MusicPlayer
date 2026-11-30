@@ -13,11 +13,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useVideoPlayer } from "expo-video";
 import { useEvent, useEventListener } from "expo";
 
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { usePlayerStore } from "../stores/playerStore";
-import { useVideoStore } from "../stores/videoStore";
-import { useVideoBridge } from "../stores/videoPlayerBridge";
-import { showToast } from "../utils/toast";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useVideoStore } from "../core/stores/videoStore";
+import { useVideoBridge } from "../core/stores/videoPlayerBridge";
+import { showToast } from "../core/utils/toast";
 
 // Position / duration go straight to the bridge so this component does not
 // re-render on every time update.

@@ -2,7 +2,7 @@
 import { registerRootComponent } from 'expo';
 import TrackPlayer from '@rntp/player';
 import App from './App';
-import { applyNotificationCommands } from './src/services/audio/notificationControls';
+import { applyNotificationCommands } from './src/core/services/audio/notificationControls';
 
 TrackPlayer.registerPlaybackSession(async () => {
   try {

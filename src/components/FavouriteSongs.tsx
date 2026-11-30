@@ -35,15 +35,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import Svg, { Path } from "react-native-svg";
 
-import { useUserName } from "../hooks/useUserName";
-import { useTheme } from "../hooks/useTheme";
-import { useMediaStore } from "../stores/mediaStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { showToast } from "../utils/toast";
-import type { Song } from "../types";
+import { useUserName } from "../core/hooks/useUserName";
+import { useTheme } from "../core/hooks/useTheme";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { showToast } from "../core/utils/toast";
+import type { Song } from "../core/types";
 import { ShuffleIcon, PlayIcon } from "../icons/Icons";
-import { getCachedTags } from "../services/audioTags/tagService";
+import { getCachedTags } from "../core/services/audioTags/tagService";
 
 
 const FONT = "sans-serif";

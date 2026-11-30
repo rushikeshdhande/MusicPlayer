@@ -5,17 +5,18 @@ import * as Notifications from "expo-notifications";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "./global.css";
-import RootNavigator from "./src/navigation/RootNavigator";
-import { useTheme } from "./src/hooks/useTheme";
-import { useMediaSessionSync } from "./src/hooks/useMediaSessionSync";
-import { useNotificationActions } from "./src/hooks/useNotificationActions";
-import { applyGlobalFont } from "./src/utils/globalFont";
-import OtaUpdater from "./src/components/OtaUpdater";
+import RootNavigator from "./src/core/navigation/RootNavigator";
+import { useTheme } from "./src/core/hooks/useTheme";
+import { useMediaSessionSync } from "./src/core/hooks/useMediaSessionSync";
+import { useNotificationActions } from "./src/core/hooks/useNotificationActions";
+import { applyGlobalFont } from "./src/core/utils/globalFont";
+import OtaUpdater from "./scripts/OtaUpdater";
+import { PlaybackSync } from "./src/core/hooks/useAudioPlayer";
 import {
   setupDeleteNotificationChannel,
   registerDeleteNotificationEvents,
-} from "./src/services/notifications/deleteNotificationService";
-import { startPlayLogRecorder } from "./src/services/playLogRecorder";
+} from "./src/core/services/notifications/deleteNotificationService";
+import { startPlayLogRecorder } from "./src/core/services/playLogRecorder";
 applyGlobalFont();
 startPlayLogRecorder();
 export default function App() {
@@ -35,7 +36,7 @@ function Inner() {
   useMediaSessionSync(); // system media card / lock-screen metadata
   useNotificationActions(); // custom notification buttons (Favourite / Shuffle)
 
-  // Notification setup â€” never let it throw synchronously,
+  // Notification setup - never let it throw synchronously,
   // and always request permission on Android.
   useEffect(() => {
     setupDeleteNotificationChannel().catch((e) =>
@@ -73,6 +74,7 @@ function Inner() {
       <StatusBar style={theme.mode === "dark" ? "light" : "dark"} />
 
       <OtaUpdater />
+      <PlaybackSync />
 
       <View style={{ flex: 1 }}>
         <RootNavigator />
@@ -80,5 +82,3 @@ function Inner() {
     </View>
   );
 }
-
-

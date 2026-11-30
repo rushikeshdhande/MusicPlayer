@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, Animated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Header from "./Header";
-import { useTheme } from "../hooks/useTheme";
+import { useTheme } from "../core/hooks/useTheme";
 // 👇 Import TopStatusGlass
 import TopStatusGlass from "./TopStatusGlass";
 

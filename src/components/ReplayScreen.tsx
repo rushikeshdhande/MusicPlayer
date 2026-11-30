@@ -16,17 +16,17 @@ import { useNavigation } from "@react-navigation/native";
 import Svg, { Path, Defs, RadialGradient, Stop, Rect, Circle, Line } from "react-native-svg";
 
 // Stores & Hooks
-import { usePlayHistoryStore } from "../stores/playHistoryStore";
-import { useMediaStore } from "../stores/mediaStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
+import { usePlayHistoryStore } from "../core/stores/playHistoryStore";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
 
 import {
   getCachedTags,
   getCachedArtwork,
   readAndCacheTags,
   hasCachedTags,
-} from "../services/audioTags/tagService";
+} from "../core/services/audioTags/tagService";
 
 const FONT = "sans-serif";
 const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");

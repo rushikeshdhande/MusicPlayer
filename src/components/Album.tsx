@@ -28,15 +28,15 @@ import {
   resolveDisplayArtist,
   
   UNKNOWN_ARTIST,
-} from "../utils/cleanSiteName";
-import { resolveArtistName } from "../utils/resolveArtist";   // ← Home.tsx uses this
-import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
-import { useTheme } from "../hooks/useTheme";
-import { useMediaStore } from "../stores/mediaStore";
-import { useMediaScanner } from "../hooks/useMediaScanner";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { showToast } from "../utils/toast";
+} from "../core/utils/cleanSiteName";
+import { resolveArtistName } from "../core/utils/resolveArtist";   // ← Home.tsx uses this
+import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+import { useTheme } from "../core/hooks/useTheme";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useMediaScanner } from "../core/hooks/useMediaScanner";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { showToast } from "../core/utils/toast";
 import { PlayIcon, ShuffleIcon } from "../icons/Icons";
 
 // ✅ Shared header (top bar + title + search)
@@ -50,8 +50,8 @@ import {
   getCachedTags,
   hasCachedTags,
   readAndCacheTags,
-} from "../services/audioTags/tagService";
-// } from "../services/audioTags/tagService";
+} from "../core/services/audioTags/tagService";
+// } from "../core/services/audioTags/tagService";
 
 const FONT = "sans-serif";
 const ACTION_RADIUS = 26;

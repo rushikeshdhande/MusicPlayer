@@ -14,13 +14,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import Svg, { Path } from "react-native-svg";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { useTheme } from "../hooks/useTheme";
-import { useMediaStore } from "../stores/mediaStore";
-import { useArtistStore } from "../stores/artistStore";
-import { useId3Tags } from "../hooks/useId3Tags";
-import { resolveArtistName, UNKNOWN_ARTIST } from "../utils/cleanArtistName";
-import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { useTheme } from "../core/hooks/useTheme";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useArtistStore } from "../core/stores/artistStore";
+import { useId3Tags } from "../core/hooks/useId3Tags";
+import { resolveArtistName, UNKNOWN_ARTIST } from "../core/utils/cleanArtistName";
+import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
 
 // ✅ shared header (top bar + title + search)
 import LibraryPageHeaders from "./LibraryPageHeaders";

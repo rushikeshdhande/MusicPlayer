@@ -34,11 +34,11 @@ import * as SplashScreen from "expo-splash-screen";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as ExpoBlur from "expo-blur";
 
-import { playerExpansionShared } from "../navigation/playerAnimation";
-import { navigationRef } from "../navigation/navigationService";
-import { RootStackParamList, TabParamList } from "../navigation/types";
+import { playerExpansionShared } from "../core/navigation/playerAnimation";
+import { navigationRef } from "../core/navigation/navigationService";
+import { RootStackParamList, TabParamList } from "../core/navigation/types";
 
-import { APP_FONT_FAMILY } from "../utils/globalFont";
+import { APP_FONT_FAMILY } from "../core/utils/globalFont";
 import { RadioIcon, SearchIcon } from "../icons/Icons";
 
 import HomeScreen from "./Home";
@@ -65,12 +65,12 @@ import { FullscreenPlayer } from "./Fullscreen";
 
 import MiniPlayer from "./MiniPlayer";
 import VideoPlayerHost from "./VideoPlayerHost";
-import { useTheme } from "../hooks/useTheme";
-import { useSettingsStore } from "../stores/settingsStore";
-import { useMediaStore } from "../stores/mediaStore";
-import { MUSIC_VIDEOS, refreshMusicVideos } from "../data/musicVideos";
+import { useTheme } from "../core/hooks/useTheme";
+import { useSettingsStore } from "../core/stores/settingsStore";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { MUSIC_VIDEOS, refreshMusicVideos } from "../core/data/musicVideos";
 
-import { useVideoStore } from "../stores/videoStore";
+import { useVideoStore } from "../core/stores/videoStore";
 import {
   REMOTE_ALBUMS,
   findSongByNumericId,
@@ -78,8 +78,8 @@ import {
   findAlbumByNumericId,
   findAlbumById,
   findAlbumForSong,
-} from "../services/api/remoteAlbums";
-import { refreshRemoteAlbums } from "../services/api/remoteCatalog";
+} from "../core/services/api/remoteAlbums";
+import { refreshRemoteAlbums } from "../core/services/api/remoteCatalog";
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const BlurView = ExpoBlur.BlurView;

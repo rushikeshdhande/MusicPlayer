@@ -10,12 +10,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useTheme } from '../hooks/useTheme';
-import { usePlayerStore } from '../stores/playerStore';
-import { useAudioPlayer } from '../hooks/useAudioPlayer';
+import { useTheme } from '../core/hooks/useTheme';
+import { usePlayerStore } from '../core/stores/playerStore';
+import { useAudioPlayer } from '../core/hooks/useAudioPlayer';
 import { BackIcon, TrashIcon } from '../icons/Icons';
-import { safeGoBack } from "../utils/navigation";
-import { formatDuration } from '../utils/formatDuration';
+import { safeGoBack } from "../core/utils/navigation";
+import { formatDuration } from '../core/utils/formatDuration';
 
 const SPACING = { sm: 8, md: 16, lg: 20, xl: 28 };
 const FONT_SIZES = { xs: 11, sm: 12, md: 16, lg: 18, xl: 22 };

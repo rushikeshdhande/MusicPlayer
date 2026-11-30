@@ -9,7 +9,7 @@ import {
   ViewStyle,
   StyleProp,
 } from "react-native";
-import { useTheme } from "../hooks/useTheme";
+import { useTheme } from "../core/hooks/useTheme";
 
 // ── Circular Rotating Loader ───────────────────────────────────────────────
 const CircularLoader = ({

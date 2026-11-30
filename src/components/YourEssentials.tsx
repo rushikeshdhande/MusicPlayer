@@ -11,8 +11,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Header from "./Header";
-import { useTheme } from "../hooks/useTheme";
-import { useUserStore } from "../stores/userStore";
+import { useTheme } from "../core/hooks/useTheme";
+import { useUserStore } from "../core/stores/userStore";
 
 const HERO_IMG = require("../../assets/TopPicsForYouCardImg/detailsscreenyouressentials.png");
 

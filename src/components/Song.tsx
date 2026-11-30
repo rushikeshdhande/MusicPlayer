@@ -29,14 +29,14 @@ import { useNavigation } from "@react-navigation/native";
 import Svg, { Path } from "react-native-svg";
 import TrackPlayer from "@rntp/player";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useTheme } from "../hooks/useTheme";
-import { useMediaStore } from "../stores/mediaStore";
-import { usePlayerStore } from "../stores/playerStore";
-import { useMediaScanner } from "../hooks/useMediaScanner";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { showToast } from "../utils/toast";
-import type { Song } from "../types";
+import { useTheme } from "../core/hooks/useTheme";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useMediaScanner } from "../core/hooks/useMediaScanner";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { showToast } from "../core/utils/toast";
+import type { Song } from "../core/types";
 import { PlayIcon, ShuffleIcon, PinSongIcon } from "../icons/Icons";
 
 // âœ… Shared header (top bar + title + search)
@@ -52,7 +52,7 @@ import {
   showDeleteFailed,
   dismissDeleteNotification,
   isDeleteCancelled,
-} from "../services/notifications/deleteNotificationService";
+} from "../core/services/notifications/deleteNotificationService";
 
 const SERIF = Platform.select({
   ios: "Georgia",

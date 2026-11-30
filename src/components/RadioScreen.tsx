@@ -28,22 +28,22 @@ import Svg, { Path } from "react-native-svg";
 
 import Header from "./Header";
 import TopStatusGlass from "./TopStatusGlass";
-import { useTheme } from "../hooks/useTheme";
-import { showToast } from "../utils/toast";
+import { useTheme } from "../core/hooks/useTheme";
+import { showToast } from "../core/utils/toast";
 
 import {
   RadioStation,
   getHindiRadio,
   getBollywoodRadio,
   searchRadio,
-} from "../services/radio/radioApi";
+} from "../core/services/radio/radioApi";
 
-import { usePlayerStore } from "../stores/playerStore";
-import { useRadioStore } from "../stores/radioStore";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useRadioStore } from "../core/stores/radioStore";
 import {
   startRadioStation,
   toggleRadioPlayback,
-} from "../services/radio/radioPlayer";
+} from "../core/services/radio/radioPlayer";
 
 import { RadioArt } from "./RadioExpanded";
 

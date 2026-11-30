@@ -1,4 +1,4 @@
-﻿// src/screens/SettingsScreen.tsx
+// src/screens/SettingsScreen.tsx
 import React, { useCallback, useRef, useState } from "react";
 import {
   View,
@@ -18,13 +18,13 @@ import Svg, { Path } from "react-native-svg";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 
-import { useTheme } from "../hooks/useTheme";
-import { useSettingsStore } from "../stores/settingsStore";
-import { useExtraSettings } from "../stores/extraSettingsStore";
-import { useMediaScanner } from "../hooks/useMediaScanner";
-import { safeGoBack } from "../utils/navigation";
-import { showToast } from "../utils/toast";
-import type { ThemeMode } from "../types";
+import { useTheme } from "../core/hooks/useTheme";
+import { useSettingsStore } from "../core/stores/settingsStore";
+import { useExtraSettings } from "../core/stores/extraSettingsStore";
+import { useMediaScanner } from "../core/hooks/useMediaScanner";
+import { safeGoBack } from "../core/utils/navigation";
+import { showToast } from "../core/utils/toast";
+import type { ThemeMode } from "../core/types";
 import TopStatusGlass from "./TopStatusGlass";
 import { getOtaInfo, checkForUpdatesManually } from "./OtaUpdater";
 
@@ -37,7 +37,7 @@ const ACCENT = "#f92c47";
 const DANGER = "#ff3b30";
 const SWITCH_COLOR = "#007AFF";
 
-const PORTFOLIO_FALLBACK = "https://rushicdhande.vercel.app/";
+const PORTFOLIO_FALLBACK = "https://rushikeshdhande.in/";
 const CONTACT_EMAIL = "rushicdhande@gmail.com";
 
 const THEME_OPTIONS: { key: ThemeMode; label: string }[] = [
@@ -437,8 +437,8 @@ export default function SettingsScreen() {
   const [scanning, setScanning] = useState(false);
 
   const appVersion =
-    Constants.expoConfig?.version ??
     Application.nativeApplicationVersion ??
+    Constants.expoConfig?.version ??
     "1.0.0";
   const otaInfo = getOtaInfo();
 

@@ -32,12 +32,12 @@ import { GlassIconBtn } from "./LibraryPageHeaders";
 import { GlassBG } from "./GlassCard";
 import { ScreenLoader } from "./Loader";
 // -- Hooks + store -------------------------------------------
-import { useTheme } from "../hooks/useTheme";
-import { useMediaStore } from "../stores/mediaStore";
-import { usePlayerStore } from "../stores/playerStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { showToast } from "../utils/toast";
+import { useTheme } from "../core/hooks/useTheme";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { showToast } from "../core/utils/toast";
 import {
   PlayIcon,
   ShuffleIcon,
@@ -50,16 +50,16 @@ import {
   hasCachedTags,
   readAndCacheTags,
   setCachedArtwork,
-} from "../services/audioTags/tagService";
+} from "../core/services/audioTags/tagService";
 
 // -- Share helpers -------------------------------------------
-import { shareAlbum, shareSong } from "../utils/shareUrl";
-import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
-import { useCatalogVersion } from "../services/api/catalogEvents";
+import { shareAlbum, shareSong } from "../core/utils/shareUrl";
+import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+import { useCatalogVersion } from "../core/services/api/catalogEvents";
 import {
   ensureCatalogLoaded,
   isCatalogLoaded,
-} from "../services/api/remoteCatalog";
+} from "../core/services/api/remoteCatalog";
 
 const FONT = "sans-serif";
 const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");

@@ -27,20 +27,20 @@ import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 
 import LibraryPageHeaders from "./LibraryPageHeaders";
-import { shareSong } from "../utils/shareUrl";
-import { useTheme } from "../hooks/useTheme";
-import { useUserName } from "../hooks/useUserName";
-import { useMediaStore } from "../stores/mediaStore";
-import { usePlayerStore } from "../stores/playerStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
+import { shareSong } from "../core/utils/shareUrl";
+import { useTheme } from "../core/hooks/useTheme";
+import { useUserName } from "../core/hooks/useUserName";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { usePlayerStore } from "../core/stores/playerStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
 import {
   MUSIC_DEFAULT_IMAGE,
   PlayIcon,
   ShuffleIcon,
   UserPlaylistIcon,
 } from "../icons/Icons";
-import { showToast } from "../utils/toast";
+import { showToast } from "../core/utils/toast";
 
 const FONT = "sans-serif";
 const STORAGE_PLAYLISTS = "@library_playlists";

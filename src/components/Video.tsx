@@ -20,11 +20,11 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTheme } from "../hooks/useTheme";
-import { showToast } from "../utils/toast";
+import { useTheme } from "../core/hooks/useTheme";
+import { showToast } from "../core/utils/toast";
 import { PlayIcon, ShuffleIcon } from "../icons/Icons";
-import { MUSIC_VIDEOS, MusicVideo } from "../data/musicVideos";
-import { useVideoStore } from "../stores/videoStore";
+import { MUSIC_VIDEOS, MusicVideo } from "../core/data/musicVideos";
+import { useVideoStore } from "../core/stores/videoStore";
 
 import LibraryPageHeaders from "./LibraryPageHeaders";
 

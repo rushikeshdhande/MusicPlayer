@@ -23,20 +23,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
-import { useTheme } from "../hooks/useTheme";
-import { useMediaStore } from "../stores/mediaStore";
-import { useAudioPlayer } from "../hooks/useAudioPlayer";
-import { useArtworkCache } from "../hooks/useArtworkCache";
-import { useArtistStore } from "../stores/artistStore";
-import { useId3Tags } from "../hooks/useId3Tags";
+import { useTheme } from "../core/hooks/useTheme";
+import { useMediaStore } from "../core/stores/mediaStore";
+import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { useArtistStore } from "../core/stores/artistStore";
+import { useId3Tags } from "../core/hooks/useId3Tags";
 import { PlayIcon, ShuffleIcon } from "../icons/Icons";
-import { showToast } from "../utils/toast";
-import { REMOTE_ALBUMS } from "../services/api/remoteAlbums";
+import { showToast } from "../core/utils/toast";
+import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
 import {
   resolveArtistName,
   cleanSiteName,
   UNKNOWN_ARTIST,
-} from "../utils/cleanArtistName";
+} from "../core/utils/cleanArtistName";
 
 // ✅ Star icons
 const STAR_ON = require("../../assets/images/favouritedsong.png");

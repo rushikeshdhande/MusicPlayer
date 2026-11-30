@@ -8,7 +8,7 @@ import Svg, {
   Stop,
   Rect,
 } from "react-native-svg";
-import { useTheme } from "../hooks/useTheme";
+import { useTheme } from "../core/hooks/useTheme";
 
 const DEBUG_SHOW_RED = false;
 
