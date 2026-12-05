@@ -1,4 +1,4 @@
-﻿import React, {
+import React, {
   useCallback,
   useEffect,
   useMemo,
@@ -39,10 +39,10 @@ import { showToast } from "../core/utils/toast";
 import type { Song } from "../core/types";
 import { PlayIcon, ShuffleIcon, PinSongIcon } from "../icons/Icons";
 
-// âœ… Shared header (top bar + title + search)
+// Ã¢Å“â€¦ Shared header (top bar + title + search)
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
-// âœ… Shared centered loader
+// Ã¢Å“â€¦ Shared centered loader
 import { ScreenLoader } from "./Loader";
 import {
   setupDeleteNotificationChannel,
@@ -67,9 +67,9 @@ const MAX_LOADER_MS = 6000;
 
 const PINNED_FILE = (FileSystem.documentDirectory ?? "") + "pinned_songs.json";
 
-// left icon  â†’ Filter by
+// left icon  Ã¢â€ â€™ Filter by
 const LIST_ICON = require("../../assets/images/list.png");
-// right icon â†’ Sort by (3-dot).
+// right icon Ã¢â€ â€™ Sort by (3-dot).
 const MORE_ICON = require("../../assets/apple/moreicon.png");
 
 const FONT = "sans-serif";
@@ -84,7 +84,7 @@ const ART_RADIUS = 6;
 const ART_BORDER_WIDTH = 0.5;
 const ART_BORDER_COLOR = "rgba(255,255,255,0.3)";
 
-// â”€â”€ Swipe gesture config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬ Swipe gesture config Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const SWIPE_TRIGGER = 90;
 const SWIPE_MAX = 140;
 const SWIPE_QUEUE_BG = "#FF9F0A";
@@ -171,7 +171,7 @@ const SITE_WORDS_RE = SITE_WORDS.map((w) =>
 ).join("|");
 const TLDS =
   "com|net|org|in|co|se|pk|info|me|cc|ws|xyz|club|site|live|fm|mobi|io|app|top|online|tv|biz|us|uk";
-const SEP = "[\\s_\\-â€“â€”|:@~â€¢Â·]";
+const SEP = "[\\s_\\-Ã¢â‚¬â€œÃ¢â‚¬â€|:@~Ã¢â‚¬Â¢Ã‚Â·]";
 
 const RE_BRACKET_SITE = new RegExp(
   `[\\(\\[\\{<][^\\)\\]\\}>]*(?:${SITE_WORDS_RE}|\\.(?:${TLDS})\\b)[^\\)\\]\\}>]*[\\)\\]\\}>]`,
@@ -1119,7 +1119,7 @@ export default function SongsScreen() {
       const index = playable.findIndex((item) => item.id === song.id);
 
       if (index < 0) {
-        showToast("Song unavailable â€” please scan again");
+        showToast("Song unavailable Ã¢â‚¬â€ please scan again");
         return;
       }
 
@@ -1155,7 +1155,7 @@ export default function SongsScreen() {
     [filteredSongs, loadAndPlay, actionBusy],
   );
 
-  // â”€â”€ DELETE LOGIC WITH NOTIFICATION SETTING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Ã¢â€â‚¬Ã¢â€â‚¬ DELETE LOGIC WITH NOTIFICATION SETTING Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   const performDelete = useCallback(
     async (song: Song) => {
       setActionBusy(true);
@@ -1246,7 +1246,7 @@ export default function SongsScreen() {
               reason: msg,
             });
           }
-          showToast("Delete failed â€” try again");
+          showToast("Delete failed Ã¢â‚¬â€ try again");
           return;
         }
 
@@ -1351,7 +1351,7 @@ export default function SongsScreen() {
             arr.forEach((id: any) => {
               map[String(id)] = true;
             });
-            // Merge, don't replace â€” so pins tapped while loading are kept
+            // Merge, don't replace Ã¢â‚¬â€ so pins tapped while loading are kept
             setPinnedIds((prev) => ({ ...map, ...prev }));
           }
         }
@@ -1627,7 +1627,7 @@ export default function SongsScreen() {
             )}
 
             {isFav && (
-              <Text style={[styles.listFavStar, { color: ACCENT }]}>â˜…</Text>
+              <Text style={[styles.listFavStar, { color: ACCENT }]}>Ã¢Ëœâ€¦</Text>
             )}
 
             <TouchableOpacity

@@ -10,7 +10,7 @@ import {
   StackActions,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-
+import * as Sentry from "@sentry/react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import {
   View,
@@ -40,7 +40,7 @@ import { RootStackParamList, TabParamList } from "../core/navigation/types";
 
 import { APP_FONT_FAMILY } from "../core/utils/globalFont";
 import { RadioIcon, SearchIcon } from "../icons/Icons";
-
+import { navigationIntegration } from "../core/navigation/sentryNavigation";
 import HomeScreen from "./Home";
 import NewScreen from "./NewScreen";
 import RadioScreen from "./RadioScreen";
@@ -1032,9 +1032,14 @@ export default function RootNavigator() {
             notification: theme.primary,
           },
         };
-
   return (
-    <NavigationContainer ref={navigationRef} theme={navTheme}>
+    <NavigationContainer
+  ref={navigationRef}
+  theme={navTheme}
+  onReady={() => {
+    navigationIntegration.registerNavigationContainer(navigationRef);
+  }}
+>
       <Stack.Navigator id="RootStack" screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen

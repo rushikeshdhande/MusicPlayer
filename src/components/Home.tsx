@@ -1,4 +1,4 @@
-﻿// src/screens/HomeScreen.tsx
+// src/screens/HomeScreen.tsx
 import React, {
   useCallback,
   useEffect,
@@ -44,6 +44,7 @@ import { usePlayHistoryStore } from "../core/stores/playHistoryStore";
 import { useArtworkCache } from "../core/hooks/useArtworkCache";
 import { useVideoStore } from "../core/stores/videoStore";
 import { useUserStore } from "../core/stores/userStore";
+import { useRadioStore } from "../core/stores/radioStore"; // 👈 Added for Radio
 import { MUSIC_VIDEOS } from "../core/data/musicVideos";
 import { showToast } from "../core/utils/toast";
 import {
@@ -53,6 +54,13 @@ import {
 } from "../core/utils/cleanSiteName";
 import { resolveArtistName } from "../core/utils/resolveArtist";
 import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+import {
+  startRadioStation,
+  toggleRadioPlayback,
+  radioSubtitle,
+} from "../core/services/radio/radioPlayer"; // 👈 Added for Radio
+
+const RADIO_IMAGE = require("../../assets/icons/redio.png"); // 👈 Radio Image
 
 const VIDEO_BY_ID: Record<string, any> = {};
 MUSIC_VIDEOS.forEach((v: any) => {
@@ -74,7 +82,7 @@ const EMPTY_FAV: Record<string, boolean> = {};
 
 const NO_ALBUM_RE =
   /^(<?\s*(unknown(\s+album)?|n\/?a|untitled|various(\s+artists?)?|none|null|no\s+album|-+)\s*>?)$/i;
- const NO_TITLE_RE =
+const NO_TITLE_RE =
   /^(<?\s*(unknown(\s+song)?|n\/?a|untitled|none|null|-+)\s*>?)$/i;
 
 const stripSiteSuffix = (raw: string): string => {
@@ -91,7 +99,7 @@ const stripSiteSuffix = (raw: string): string => {
 const parseArtistTitle = (raw: string): { artist: string; title: string } => {
   if (!raw) return { artist: "", title: "" };
   const cleaned = stripSiteSuffix(raw);
-  const m = cleaned.match(/^(.{2,100}?)\s+[-â€“â€”]\s+(.{1,200})$/);
+  const m = cleaned.match(/^(.{2,100}?)\s+[-–—]\s+(.{1,200})$/);
   if (m) {
     const left = m[1].trim();
     const right = m[2].trim();
@@ -106,6 +114,7 @@ const parseArtistTitle = (raw: string): { artist: string; title: string } => {
   }
   return { artist: "", title: cleaned };
 };
+
 const pickArtist = (...candidates: any[]): string => {
   for (const c of candidates) {
     const cleaned = cleanSiteName(c, false);
@@ -114,7 +123,6 @@ const pickArtist = (...candidates: any[]): string => {
   return "";
 };
 
-/** song artist â†’ album artist â†’ "various artists" */
 const resolveDisplayArtist = (
   songCandidates: any[],
   albumCandidates: any[],
@@ -122,6 +130,7 @@ const resolveDisplayArtist = (
   pickArtist(...songCandidates) ||
   pickArtist(...albumCandidates) ||
   UNKNOWN_ARTIST;
+
 const MAX_SONGS = 10;
 const MAX_RECENT_PLAYED = 10;
 const TOP_CARD_W = 220;
@@ -317,7 +326,7 @@ const useTopCardColor = (uri: string | null): string => {
   return color;
 };
 
-// â”€â”€ Get Up card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Get Up card ─────────────────────────────────────────────────────────
 const GetUpVideoCard = React.memo(function GetUpVideoCard({
   width,
   height,
@@ -389,8 +398,8 @@ const GetUpVideoCard = React.memo(function GetUpVideoCard({
       let second = (lines[1].text ?? "").replace(/\s+$/, "");
       second = second
         .slice(0, Math.max(0, second.length - 6))
-        .replace(/[\s,.;:!\-â€“â€”]+$/, "");
-      next = { text: first + second + "â€¦", more: true };
+        .replace(/[\s,.;:!\-–—]+$/, "");
+      next = { text: first + second + "…", more: true };
     }
     setDesc((prev) =>
       prev && prev.text === next.text && prev.more === next.more ? prev : next,
@@ -460,7 +469,7 @@ const GetUpVideoCard = React.memo(function GetUpVideoCard({
   );
 });
 
-// â”€â”€ Your Essentials card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Your Essentials card ────────────────────────────────────────────────
 const YourEssentialsCard = React.memo(function YourEssentialsCard({
   width,
   height,
@@ -514,7 +523,7 @@ const YourEssentialsCard = React.memo(function YourEssentialsCard({
   );
 });
 
-// â”€â”€ Favourite card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Favourite card ──────────────────────────────────────────────────────
 const FavouriteCard = React.memo(function FavouriteCard({
   width,
   height,
@@ -563,7 +572,7 @@ const FavouriteCard = React.memo(function FavouriteCard({
   );
 });
 
-// â”€â”€ Top pick card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Top pick card ───────────────────────────────────────────────────────
 const TopPickCard = React.memo(function TopPickCard({
   pick,
   index,
@@ -819,6 +828,9 @@ export default function HomeScreen() {
   const recentItems = usePlayHistoryStore((s) => s.recentItems);
   const playCounts = usePlayHistoryStore((s) => s.counts);
   const recordVideoPlay = usePlayHistoryStore((s) => s.recordVideoPlay);
+  
+  // 👈 Radio State
+  const radioStation = useRadioStore((s) => s.station);
 
   const favorites: Record<string, boolean> = useMediaStore(
     (s: any) => s.favoritesSong ?? EMPTY_FAV,
@@ -835,10 +847,10 @@ export default function HomeScreen() {
       mounted.current = false;
     };
   }, []);
-const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshing] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const scanStarted = useRef(SCAN_STARTED);
 
- 
   useEffect(() => {
     Object.keys(artworkMap).forEach((id) => {
       const uri = artworkMap[id];
@@ -908,6 +920,29 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
     if (currentIds.size > 0) prevSongIds.current = currentIds;
   }, [songs, audio]);
 
+const localAlbumArtistMap = useMemo(() => {
+  const map: Record<string, string> = {};
+
+  songs.forEach((s: any) => {
+    const albumKey = cleanSiteName(s.album, false)
+      .trim()
+      .toLowerCase();
+
+    if (!albumKey || map[albumKey]) return;
+
+    const artist = pickArtist(s.albumArtist);
+
+    if (
+      artist &&
+      artist.toLowerCase() !== "various artists"
+    ) {
+      map[albumKey] = artist;
+    }
+  });
+
+  return map;
+}, [songs]);
+
   const libSongs = useMemo(
     () =>
       songs.map((s: any) => {
@@ -973,7 +1008,6 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
     [songs, artworkMap],
   );
 
-  // â”€â”€ ONLY REMOTE SONGS â”€â”€
   const remoteSongs = useMemo(
     () =>
       libSongs.filter((song: any) =>
@@ -989,7 +1023,17 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
     });
     return m;
   }, [remoteSongs]);
+const allSongById = useMemo(() => {
+  const m: Record<string, any> = {};
 
+  libSongs.forEach((s: any) => {
+    if (s.id) {
+      m[String(s.id)] = s;
+    }
+  });
+
+  return m;
+}, [libSongs]);
   const recentSongs = useMemo(() => {
     const indexed = remoteSongs.map((s: any, i: number) => ({
       song: s,
@@ -1056,12 +1100,22 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
       .map(([name]) => name);
   }, [remoteSongs, playCounts]);
 
+  // 👈 MODIFIED: Added Radio to recentlyPlayed
   const recentlyPlayed = useMemo(() => {
     const out: any[] = [];
+    
+    // 1. If radio is active, show it first in recently played
+    if (radioStation) {
+      out.push({ kind: "radio", key: "radio-1", data: radioStation });
+    }
+
+    // 2. Map the rest of the songs and videos
     for (const it of recentItems) {
       if (it.k === "s") {
-        const song = songById[it.id];
-        if (song) out.push({ kind: "song", key: "s-" + it.id, data: song });
+      const song = allSongById[String(it.id)];
+        if (song) {
+  out.push({ kind: "song", key: "s-" + it.id, data: song });
+}
       } else {
         const video = VIDEO_BY_ID[it.id];
         if (video) out.push({ kind: "video", key: "v-" + it.id, data: video });
@@ -1069,12 +1123,12 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
       if (out.length >= MAX_RECENT_PLAYED) break;
     }
     return out;
-  }, [recentItems, songById]);
+}, [recentItems, allSongById, radioStation]);
 
   const playFrom = async (list: any[], song: any) => {
     const index = list.findIndex((s: any) => s.id === song.id);
     if (index < 0) {
-      showToast("Song unavailable â€” scan again");
+      showToast("Song unavailable — scan again");
       return;
     }
     const playable = list.map((s: any) => ({
@@ -1133,7 +1187,6 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
             .toLowerCase() === albumName.toLowerCase(),
       );
 
-      // ── Resolve album artist from every available source ──────────
       const storeAlbumArtist =
         sameAlbum.find((s: any) => s.albumArtist)?.albumArtist ?? "";
 
@@ -1188,7 +1241,6 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
   const showLoading = scanning;
   const showRecent = !showLoading && recentlyPlayed.length > 0;
   const moreLike = useMemo(() => {
-    // most played album = album with the highest total play count
     const albumPlays = new Map<string, { plays: number; song: any }>();
     remoteSongs.forEach((s: any) => {
       const k = String(s.album || "")
@@ -1201,7 +1253,6 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
         albumPlays.set(k, { plays: c, song: s });
       } else {
         cur.plays += c;
-        // keep a song with artwork as the album's representative
         if (!cur.song.artwork && s.artwork) cur.song = s;
       }
     });
@@ -1348,7 +1399,6 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
     }
   }, [refreshing, scanAll]);
 
-  // â”€â”€ Realtime Replay Row â”€â”€
   const renderReplayRow = () => {
     const now = new Date();
     const currentMonth = now.toLocaleString("en-US", { month: "long" });
@@ -1428,6 +1478,7 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
       </ScrollView>
     );
   };
+
   const renderAlbumRow = (list: any[]) => (
     <ScrollView
       horizontal
@@ -1457,6 +1508,8 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
       ))}
     </ScrollView>
   );
+
+  // 👈 MODIFIED: Added "radio" kind case
   const renderRecentRow = (items: any[]) => {
     const songList = items.filter((x) => x.kind === "song").map((x) => x.data);
     const videoList = items
@@ -1470,6 +1523,40 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
         contentContainerStyle={styles.hList}
       >
         {items.map((item: any) => {
+    if (item.kind === "radio") {
+  const station = item.data;
+
+  return (
+    <TouchableOpacity
+      key={item.key}
+      activeOpacity={0.8}
+      style={{ width: SONG_CARD, marginRight: CARD_GAP }}
+      onPress={async () => {
+        if (radioStation?.stationuuid === station.stationuuid) {
+          await toggleRadioPlayback();
+        } else {
+          await startRadioStation(station);
+        }
+      }}
+    >
+      <Image
+        source={RADIO_IMAGE}
+        style={styles.songArt}
+        resizeMode="cover"
+        fadeDuration={0}
+      />
+
+      <Text numberOfLines={1} style={styles.cardTitle}>
+        Rushi Music 1
+      </Text>
+
+      <Text numberOfLines={1} style={styles.cardSub}>
+        Radio Station
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
           if (item.kind === "song") {
             const song = item.data;
             return (
@@ -1496,6 +1583,7 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
               </TouchableOpacity>
             );
           }
+
           const v = item.data;
           return (
             <TouchableOpacity
@@ -1525,7 +1613,7 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
                   fadeDuration={0}
                 />
                 <View style={styles.videoBadge}>
-                  <Text style={styles.videoBadgeText}>â–¶ Video</Text>
+                  <Text style={styles.videoBadgeText}>▶ Video</Text>
                 </View>
               </View>
               <Text numberOfLines={1} style={styles.cardTitle}>
@@ -1540,6 +1628,7 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
       </ScrollView>
     );
   };
+
   const renderNewReleasesRow = (list: any[]) => (
     <ScrollView
       horizontal
@@ -1569,6 +1658,7 @@ const [scanning, setScanning] = useState(false);  const [refreshing, setRefreshi
       ))}
     </ScrollView>
   );
+
   const renderDeckItem = (item: DeckItem, idx: number) => {
     switch (item.kind) {
       case "getup":

@@ -1,4 +1,4 @@
-﻿// src/components/player/MiniPlayer.tsx
+// src/components/player/MiniPlayer.tsx
 import React, {
   useCallback,
   useEffect,
@@ -150,7 +150,7 @@ const DefaultSongArt = React.memo(function DefaultSongArt({
         <Text
           style={{ color: textColor, fontSize: size * 0.5, fontWeight: "700" }}
         >
-          â™ª
+          Ã¢â„¢Âª
         </Text>
       )}
     </View>
@@ -535,7 +535,7 @@ const cleanName = (raw?: string | null, fallback = ""): string => {
       /\b[a-z0-9-]+\.(?:com|net|org|in|co|se|pk|info|me|cc|xyz|live|fm|io|app|tv|club|site|online)\b/gi,
       " ",
     )
-    .replace(/[\s_\-â€“â€”|:@~â€¢Â·]+/g, " ")
+    .replace(/[\s_\-Ã¢â‚¬â€œÃ¢â‚¬â€|:@~Ã¢â‚¬Â¢Ã‚Â·]+/g, " ")
     .trim();
   return s || fallback;
 };
@@ -815,7 +815,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
   const isVideoRef = useRef(isVideo);
   isVideoRef.current = isVideo;
 
-  // â”€â”€ RADIO (live station) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Ã¢â€â‚¬Ã¢â€â‚¬ RADIO (live station) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   const radioStation = useRadioStore((s) => s.station);
   const isRadio = !!radioStation && !isVideo;
   const isRadioRef = useRef(isRadio);
@@ -1147,9 +1147,9 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
 
   const expand = useCallback(() => settle(1), [settle]);
 
-  // â”€â”€ RADIO: open the full-screen player as soon as a station starts â”€â”€
+  // Ã¢â€â‚¬Ã¢â€â‚¬ RADIO: open the full-screen player as soon as a station starts Ã¢â€â‚¬Ã¢â€â‚¬
 
-  // â”€â”€ RADIO: a song / playlist was started -> leave radio mode â”€â”€
+  // Ã¢â€â‚¬Ã¢â€â‚¬ RADIO: a song / playlist was started -> leave radio mode Ã¢â€â‚¬Ã¢â€â‚¬
   const queueNow = usePlayerStore((st) => st.queue);
   useEffect(() => {
     const r = useRadioStore.getState();
@@ -2197,7 +2197,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                 >
                   <Text style={[styles.optionLabel, { color: theme.text }]}>
                     {sleep.isActive
-                      ? `Sleep Timer Â· ${formatTimer(sleep.remainingSec ?? 0)}`
+                      ? `Sleep Timer Ã‚Â· ${formatTimer(sleep.remainingSec ?? 0)}`
                       : "Sleep Timer"}
                   </Text>
                 </TouchableOpacity>
@@ -2281,7 +2281,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                       <Text
                         style={{ color: theme.textSecondary, fontSize: 18 }}
                       >
-                        â™ª
+                        Ã¢â„¢Âª
                       </Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>

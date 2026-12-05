@@ -34,18 +34,11 @@ export const getOtaInfo = () => ({
   isEmbeddedLaunch: Updates.isEmbeddedLaunch,
 });
 
-function isNewVersionAvailable(
-  current: string,
-  latest: string
-) {
+function isNewVersionAvailable(current: string, latest: string) {
   const a = current.split(".").map(Number);
   const b = latest.split(".").map(Number);
 
-  if (
-    [...a, ...b].some(
-      (value) => !Number.isInteger(value) || value < 0
-    )
-  ) {
+  if ([...a, ...b].some((value) => !Number.isInteger(value) || value < 0)) {
     return false;
   }
 
@@ -60,49 +53,41 @@ function isNewVersionAvailable(
   return false;
 }
 
-// ---------------- OTA MANUAL CHECK ----------------
-
 export async function checkForUpdatesManually() {
   if (__DEV__ || !Updates.isEnabled) {
-    Alert.alert(
-      "OTA disabled",
-      JSON.stringify(getOtaInfo(), null, 2)
-    );
+    console.log("[OTA] Disabled", getOtaInfo());
     return;
   }
 
   try {
+    console.log("[OTA] Checking for updates...");
+
     const result = await Updates.checkForUpdateAsync();
 
+    console.log("[OTA] Check result:", {
+      isAvailable: result.isAvailable,
+      channel: Updates.channel,
+      runtimeVersion: Updates.runtimeVersion,
+      updateId: Updates.updateId,
+    });
+
     if (!result.isAvailable) {
-      Alert.alert(
-        "No OTA Update",
-        "You are using the latest available update."
-      );
+      console.log("[OTA] No new update available.");
       return;
     }
 
-    await Updates.fetchUpdateAsync();
+    console.log("[OTA] New update found. Downloading...");
 
-    Alert.alert(
-      "OTA Update Ready",
-      "Restart the app to apply the changes.",
-      [
-        { text: "Later", style: "cancel" },
-        {
-          text: "Restart App",
-          onPress: () => void Updates.reloadAsync(),
-        },
-      ]
-    );
+    const downloadResult = await Updates.fetchUpdateAsync();
+
+    console.log("[OTA] Download completed:", downloadResult);
+
+    // No popup and no immediate reload.
+    // The downloaded update will apply on the next app launch.
   } catch (error: any) {
-    Alert.alert(
-      "OTA Error",
-      String(error?.message ?? error)
-    );
+    console.log("[OTA] Update check failed:", error?.message ?? error);
   }
 }
-
 // ---------------- SILENT OTA (JavaScript changes only) ----------------
 
 // Downloads in the background. No popup: it applies the next time the app starts.
@@ -110,6 +95,13 @@ async function fetchOtaSilently() {
   if (!Updates.isEnabled) return;
   try {
     const result = await Updates.checkForUpdateAsync();
+    console.log("[OTA CHECK]", {
+      isAvailable: result.isAvailable,
+      isEnabled: Updates.isEnabled,
+      channel: Updates.channel,
+      runtimeVersion: Updates.runtimeVersion,
+      updateId: Updates.updateId,
+    });
     if (result.isAvailable) await Updates.fetchUpdateAsync();
   } catch (error) {
     console.log("[OTA] Update check failed:", error);
@@ -275,7 +267,9 @@ export default function OtaUpdater() {
           {status === "downloading" ? (
             <>
               <View style={styles.progressBackground}>
-                <View style={[styles.progressFill, { width: `${progress}%` }]} />
+                <View
+                  style={[styles.progressFill, { width: `${progress}%` }]}
+                />
               </View>
               <Text style={styles.percentage}>{progress}%</Text>
               <Text style={styles.footer}>Downloading. Keep the app open.</Text>

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -93,7 +93,7 @@ export default function QueueScreen() {
                     {item.title}
                   </Text>
                   <Text numberOfLines={1} style={styles.rowSubtitle}>
-                    {item.artist} Â· {formatDuration(item.duration)}
+                    {item.artist} Ã‚Â· {formatDuration(item.duration)}
                   </Text>
                 </TouchableOpacity>
 
@@ -102,7 +102,7 @@ export default function QueueScreen() {
                   style={styles.mini}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.miniText}>â†‘</Text>
+                  <Text style={styles.miniText}>Ã¢â€ â€˜</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -112,7 +112,7 @@ export default function QueueScreen() {
                   style={styles.mini}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.miniText}>â†“</Text>
+                  <Text style={styles.miniText}>Ã¢â€ â€œ</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -120,7 +120,7 @@ export default function QueueScreen() {
                   style={styles.mini}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.miniText, { color: ACCENT }]}>âœ•</Text>
+                  <Text style={[styles.miniText, { color: ACCENT }]}>Ã¢Å“â€¢</Text>
                 </TouchableOpacity>
               </View>
             );

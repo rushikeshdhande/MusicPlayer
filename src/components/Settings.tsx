@@ -26,7 +26,7 @@ import { safeGoBack } from "../core/utils/navigation";
 import { showToast } from "../core/utils/toast";
 import type { ThemeMode } from "../core/types";
 import TopStatusGlass from "./TopStatusGlass";
-import { getOtaInfo, checkForUpdatesManually } from "./OtaUpdater";
+import { getOtaInfo, checkForUpdatesManually } from "../../scripts/OtaUpdater";
 
 const SYSTEM_FONT = Platform.select({
   ios: "System",

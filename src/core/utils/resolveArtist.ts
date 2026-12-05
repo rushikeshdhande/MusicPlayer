@@ -1,4 +1,4 @@
-﻿export interface ResolveArtistNameInput {
+export interface ResolveArtistNameInput {
   taggedAlbumArtist?: string | null;
   storeAlbumArtist?: string | null;
   catalogAlbumArtist?: string | null;

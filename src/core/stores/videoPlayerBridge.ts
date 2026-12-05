@@ -1,4 +1,4 @@
-﻿// src/store/videoPlayerBridge.ts
+// src/store/videoPlayerBridge.ts
 import { create } from "zustand";
 
 export type VideoBridgeState = {
@@ -51,7 +51,7 @@ export const useVideoBridge = create<VideoBridgeState>()((set, get) => ({
     const nextMuted = !muted;
     const nextVolume = nextMuted ? 0 : _lastVolume > 0 ? _lastVolume : 1;
 
-    // 1. Flip UI state FIRST Ã¢â‚¬â€ icon swaps on the next render.
+    // 1. Flip UI state FIRST ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â icon swaps on the next render.
     set({
       muted: nextMuted,
       volume: nextVolume,

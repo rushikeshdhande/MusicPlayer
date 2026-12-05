@@ -1,4 +1,4 @@
-﻿// index.js
+// index.js
 import { registerRootComponent } from 'expo';
 import TrackPlayer from '@rntp/player';
 import App from './App';
@@ -18,7 +18,7 @@ TrackPlayer.registerPlaybackSession(async () => {
     console.log('[RNTP] setupPlayer skipped:', err?.message);
   }
 
-  // âœ… same function as everywhere else -> Prev/Play/Next/Shuffle + Star
+  // Ã¢Å“â€¦ same function as everywhere else -> Prev/Play/Next/Shuffle + Star
   await applyNotificationCommands();
   console.log('[RNTP] Commands registered');
 });

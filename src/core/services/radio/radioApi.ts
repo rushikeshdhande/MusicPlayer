@@ -1,4 +1,5 @@
-﻿export type RadioStation = {
+// src/core/services/radio/radioApi.ts
+export type RadioStation = {
   stationuuid: string;
   name: string;
   url: string;
@@ -18,7 +19,10 @@ const SERVERS = [
   "https://at1.api.radio-browser.info",
 ];
 
-async function fetchJson(path: string): Promise<any[]> {
+/** The one station we care about — "Bollywood 2010's" */
+const BOLLYWOOD_2010_UUID = "0db90d9a-4ecc-450c-b8fa-695405b24587";
+
+async function fetchJson(path: string): Promise<any> {
   let lastErr: any;
   for (const base of SERVERS) {
     try {
@@ -45,12 +49,13 @@ function clean(list: any[]): RadioStation[] {
   for (const s of list) {
     const url = s?.url_resolved || s?.url;
     if (!s?.stationuuid || !s?.name || !url) continue;
+    // Drop non-https — Android blocks cleartext HTTP by default
+    if (!/^https:\/\//i.test(url)) continue;
     const key = String(s.name).trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ ...s, name: String(s.name).trim() });
   }
-  // https first (Android blocks plain http by default)
   out.sort((a, b) => {
     const ah = (a.url_resolved || a.url).startsWith("https") ? 0 : 1;
     const bh = (b.url_resolved || b.url).startsWith("https") ? 0 : 1;
@@ -61,19 +66,44 @@ function clean(list: any[]): RadioStation[] {
 
 const BASE = "order=clickcount&reverse=true&hidebroken=true&limit=80";
 
-export async function getHindiRadio(): Promise<RadioStation[]> {
-  return clean(await fetchJson(`/json/stations/search?language=hindi&${BASE}`));
+/**
+ * Get the exact "Bollywood 2010's" station by UUID.
+ * Most reliable — bypasses name-search quirks.
+ */
+export async function getBollywood2010Station(): Promise<RadioStation> {
+  const raw = await fetchJson(`/json/stations/byuuid/${BOLLYWOOD_2010_UUID}`);
+  const list = clean(raw);
+  const station = list[0];
+  if (!station) {
+    throw new Error("Bollywood 2010's station not found");
+  }
+  return station;
 }
 
+/**
+ * Fallback name-search (kept for compatibility).
+ * Returns only stations matching /bollywood 2010/i.
+ */
 export async function getBollywoodRadio(): Promise<RadioStation[]> {
+  try {
+    const exact = await getBollywood2010Station();
+    return [exact];
+  } catch (e) {
+    console.warn("[radioApi] UUID lookup failed, falling back to search:", e);
+  }
+
   const list = clean(
     await fetchJson(
-      `/json/stations/search?name=${encodeURIComponent("bollywood 2010")}&${BASE}`,
+      `/json/stations/search?name=${encodeURIComponent(
+        "bollywood 2010",
+      )}&${BASE}`,
     ),
   );
-
-  // keep only "Bollywood 2010's" (also matches "Bollywood 2010s")
   return list.filter((s) => /bollywood\s*2010/i.test(s.name));
+}
+
+export async function getHindiRadio(): Promise<RadioStation[]> {
+  return clean(await fetchJson(`/json/stations/search?language=hindi&${BASE}`));
 }
 
 export async function searchRadio(query: string): Promise<RadioStation[]> {

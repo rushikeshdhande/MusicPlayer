@@ -1,18 +1,18 @@
 {
   "expo": {
     "name": "Music",
-    "slug": "local-music-video-player",
+    "slug": "rushi-music",
     "scheme": "musicrushi",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "runtimeVersion": "1.1.4",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/images/icon.png",
     "android": {
       "package": "com.netease.cloudmusic",
-      "versionCode": 15,
+      "versionCode": 16,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/applogo-adaptive.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#101010"
       },
       "permissions": [
         "android.permission.READ_MEDIA_AUDIO",
@@ -49,7 +49,7 @@
     "ios": {
       "bundleIdentifier": "com.localmedia.player",
       "supportsTablet": true,
-      "buildNumber": "7",
+      "buildNumber": "8",
       "associatedDomains": [
         "applinks:music-rushi.vercel.app"
       ],
@@ -89,12 +89,12 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 220,
+          "image": "./assets/icons/appicon.png",
+          "imageWidth": 250,
           "resizeMode": "contain",
-          "backgroundColor": "#000000",
+          "backgroundColor": "#101010",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#101010"
           }
         }
       ],
@@ -105,7 +105,15 @@
           "supportsPictureInPicture": true
         }
       ],
-      "./plugins/withNotificationIcons"
+      "./plugins/withNotificationIcons",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "music",
+          "organization": "rushikesh-yp"
+        }
+      ]
     ],
     "extra": {
       "eas": {

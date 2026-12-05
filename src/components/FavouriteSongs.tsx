@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 //  src/screens/FavouriteSongsScreen.tsx
 // ============================================================
 import React, {
@@ -49,9 +49,9 @@ import { getCachedTags } from "../core/services/audioTags/tagService";
 const FONT = "sans-serif";
 const STORAGE_PLAYLISTS = "@library_playlists";
 
-// âœ… Title appears once the hero image has fully scrolled under the header
-//    (search bar ~64 + hero 220 + margin 18 â‰ˆ 302 â†’ show a bit before that)
-// âœ… Hero image geometry (used to know when it has scrolled under the header)
+// ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Title appears once the hero image has fully scrolled under the header
+//    (search bar ~64 + hero 220 + margin 18 ÃƒÂ¢Ã¢â‚¬Â°Ã‹â€  302 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ show a bit before that)
+// ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Hero image geometry (used to know when it has scrolled under the header)
 const HERO_SIZE = 220;
 const HERO_TOP_GAP = 8;
 const SEARCH_BLOCK = 64; // search bar height + its margins
@@ -66,7 +66,7 @@ const DIVIDER_RIGHT = 16;
 const POPUP_BG = "#1c1c1e";
 const TAG_CONCURRENCY = 8;
 
-// â”€â”€ assets â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ assets ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 const FAVOURITE_HERO = require("../../assets/images/favouritepageimage.png");
 const SEARCH_ICON = require("../../assets/images/search.png");
 const MORE_PNG = require("../../assets/apple/moreicon.png");
@@ -303,7 +303,7 @@ const getStoreArtist = (s: any): string => {
   return "";
 };
 
-// â”€â”€ ID3 tag reader (fallback for uncached songs) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ ID3 tag reader (fallback for uncached songs) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 const B64_CHARS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const B64_LOOKUP = (() => {
@@ -505,7 +505,7 @@ function PopupArtwork({ uri, bg }: { uri?: string; bg: string }) {
 }
 
 // ===========================================================================
-// âœ… SongRow â€” memoized
+// ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ SongRow ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â memoized
 // ===========================================================================
 type SongRowProps = {
   item: Song & { artist?: string; artwork?: string };
@@ -536,7 +536,7 @@ const SongRow = React.memo(function SongRow({
         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
         style={styles.starHit}
       >
-        <Text style={[styles.star, isPinned && styles.starActive]}>â˜…</Text>
+        <Text style={[styles.star, isPinned && styles.starActive]}>ÃƒÂ¢Ã‹Å“Ã¢â‚¬Â¦</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -623,7 +623,7 @@ export default function FavouriteSongsScreen() {
     Record<string, boolean>
   >({});
 
-  // âœ… Header title: slides up from the header bottom to the centre (smooth),
+  // ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Header title: slides up from the header bottom to the centre (smooth),
   //    and is removed instantly when you scroll back up.
   const titleAnim = useRef(new Animated.Value(0)).current;
   const titleShown = useRef(false);
@@ -636,7 +636,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const titleThreshold = useRef(heroEnd + 4);
   titleThreshold.current = heroEnd + 4;
 
-  // âœ… Seed artists synchronously from disk cache
+  // ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Seed artists synchronously from disk cache
   const [tagArtists, setTagArtists] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     songs.forEach((s) => {
@@ -728,7 +728,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
     [titleAnim],
   );
 
-  // â”€â”€ data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ data ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
   const data = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -810,7 +810,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
     }, [loadPlaylists]),
   );
 
-  // â”€â”€ actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ actions ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
   const playSong = useCallback(
     (song: Song) => {
       const index = indexMap[song.id];
@@ -955,7 +955,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const isActionPinned = actionSong ? !!pinned[actionSong.id] : false;
 
   const topBarHeight = insets.top + HEADER_HEIGHT;
-  // âœ… Header colour = screen background colour
+  // ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Header colour = screen background colour
   const headerBg = COLORS.background;
 
   const headerBgOpacity = scrollY.interpolate({
@@ -1037,7 +1037,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
                   }}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
-                  <Text style={styles.clearIcon}>âœ•</Text>
+                  <Text style={styles.clearIcon}>ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¢</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1049,7 +1049,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
             <View style={styles.titleBlock}>
               <View style={styles.titleRow}>
                 <Text style={styles.title}>Favourite Songs</Text>
-                <Text style={styles.titleStar}> â˜…</Text>
+                <Text style={styles.titleStar}> ÃƒÂ¢Ã‹Å“Ã¢â‚¬Â¦</Text>
               </View>
               {userName ? (
                 <Text style={styles.ownerName}>{userName}</Text>
@@ -1101,7 +1101,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
         }
       />
 
-      {/* ---------------- TOP BAR â€” transparent, turns solid after the hero is hidden ---------------- */}
+      {/* ---------------- TOP BAR ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â transparent, turns solid after the hero is hidden ---------------- */}
       <View
         pointerEvents="box-none"
         style={[
@@ -1289,7 +1289,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
         </View>
       </Modal>
 
-      {/* ---------------- SONG â‹® POPUP â€” bottom sheet ---------------- */}
+      {/* ---------------- SONG ÃƒÂ¢Ã¢â‚¬Â¹Ã‚Â® POPUP ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â bottom sheet ---------------- */}
       <Modal
         visible={!!actionSong && !addToOpen}
         transparent
@@ -1409,7 +1409,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
                     }}
                   >
                     <View style={styles.plIcon}>
-                      <Text style={styles.plIconText}>â™ª</Text>
+                      <Text style={styles.plIconText}>ÃƒÂ¢Ã¢â€žÂ¢Ã‚Âª</Text>
                     </View>
                     <Text style={styles.optionText} numberOfLines={1}>
                       {pl.name}
@@ -1487,7 +1487,7 @@ const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
                       <View style={styles.checkCircle}>
                         {isSelected && (
                           <View style={styles.checkCircleInner}>
-                            <Text style={styles.checkText}>âœ“</Text>
+                            <Text style={styles.checkText}>ÃƒÂ¢Ã…â€œÃ¢â‚¬Å“</Text>
                           </View>
                         )}
                       </View>
@@ -1546,7 +1546,7 @@ const createStyles = (C: any) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: C.background },
 
-    // âœ… list clips its own content so nothing can draw over the header
+    // ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ list clips its own content so nothing can draw over the header
     list: { flex: 1, backgroundColor: C.background },
     topBarWrap: {
       position: "absolute",
@@ -1629,7 +1629,7 @@ const createStyles = (C: any) =>
       borderRadius: 10,
       resizeMode: "cover",
       backgroundColor: C.surface,
-      // âœ… no Android `elevation` here â€” elevation can make the image paint
+      // ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ no Android `elevation` here ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â elevation can make the image paint
       //    over other views. iOS shadow only.
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 6 },

@@ -1,4 +1,4 @@
-﻿// src/stores/playerStore.ts
+// src/stores/playerStore.ts
 import { create } from 'zustand';
 import { Song, RepeatMode } from '../types';
 
@@ -18,7 +18,7 @@ interface PlayerState {
   setPlaying: (v: boolean) => void;
   setProgress: (pos: number, dur: number) => void;
   setShuffle: (v: boolean) => void;
-  toggleShuffle: () => void; // âœ… ADDED
+  toggleShuffle: () => void; // Ã¢Å“â€¦ ADDED
   setRepeat: (r: RepeatMode) => void;
   addToQueue: (song: Song) => void;
   playNext: (song: Song) => void;
@@ -87,7 +87,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   setShuffle: (shuffle) => set({ shuffle }),
   
-  // âœ… ADDED: Toggles the shuffle state cleanly
+  // Ã¢Å“â€¦ ADDED: Toggles the shuffle state cleanly
   toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),
 
   setRepeat: (repeat) => set({ repeat }),

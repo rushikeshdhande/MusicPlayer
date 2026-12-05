@@ -31,6 +31,7 @@
     "@react-navigation/native": "^7.5.0",
     "@react-navigation/native-stack": "^7.20.0",
     "@rntp/player": "^5.13.0",
+    "@sentry/react-native": "^8.38.0",
     "babel-preset-expo": "~57.0.0",
     "expo": "~57.0.0",
     "expo-application": "~57.0.3",
@@ -80,7 +81,7 @@
     "patch-package": "^8.0.1",
     "react-native-svg-transformer": "^1.5.3",
     "react-refresh": "^0.14.2",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typescript": "~5.9.2"
   },
   "overrides": {

@@ -1,4 +1,4 @@
-﻿// src/screens/AccountScreen.tsx
+// src/screens/AccountScreen.tsx
 import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
@@ -38,7 +38,7 @@ const SYSTEM_FONT = Platform.select({
 const ACCENT = "#f92c47";
 const DANGER = "#ff3b30";
 
-// Legacy storage keys â€” only used for one-time migration & backup write.
+// Legacy storage keys - only used for one-time migration & backup write.
 const LEGACY_NAME_KEY = "@account/username";
 const LEGACY_NAME_SET_KEY = "@account/name_set";
 
@@ -229,13 +229,13 @@ export default function AccountScreen() {
   const isDark = theme.mode === "dark";
   const accent = theme.iconsColour ?? ACCENT;
 
-  // âœ… Solid glass colors for the back button without shadows
+  // Solid glass colors for the back button without shadows
   const glassBg = isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)";
   const glassBorder = isDark
     ? "rgba(255, 255, 255, 0.25)"
     : "rgba(0, 0, 0, 0.15)";
 
-  // â”€â”€ Single source of truth: useUserStore persists to @user_profile â”€â”€
+  // Single source of truth: useUserStore persists to @user_profile
   const name = useUserStore((s) => s.name);
   const loaded = useUserStore((s) => s.loaded);
   const setName = useUserStore((s) => s.setName);
@@ -249,7 +249,7 @@ export default function AccountScreen() {
   const [newMusicEnabled, setNewMusicEnabled] = useState(true);
   const [deleteEnabled, setDeleteEnabled] = useState(true);
   const [profileNotifEnabled, setProfileNotifEnabled] = useState(true);
-  // â”€â”€ Load notification settings & permission â”€â”€
+  // Load notification settings & permission
   const checkPermission = useCallback(async () => {
     try {
       const { status } = await Notifications.getPermissionsAsync();
@@ -306,7 +306,7 @@ export default function AccountScreen() {
     Linking.openSettings().catch(() => showToast("Could not open settings"));
   };
 
-  // â”€â”€ One-time load + legacy migration â”€â”€
+  // One-time load + legacy migration
   useEffect(() => {
     if (loaded) return;
 
@@ -348,7 +348,7 @@ export default function AccountScreen() {
   const isReady = loaded;
   const displayName = hasName ? trimmedName : isReady ? "Add your name" : "";
   const initial =
-    (trimmedName.charAt(0) || "").toUpperCase() || (isReady ? "?" : "Â·");
+    (trimmedName.charAt(0) || "").toUpperCase() || (isReady ? "?" : "-");
 
   const openEdit = useCallback(() => {
     setEditText(trimmedName);
@@ -388,7 +388,7 @@ export default function AccountScreen() {
     } finally {
       setSaving(false);
     }
-  }, [canContinue, trimmedEdit, setName, notifGranted, profileNotifEnabled]); // <-- ADD profileNotifEnabled HERE
+  }, [canContinue, trimmedEdit, setName, notifGranted, profileNotifEnabled]);
 
   const previewInitial = (editText.trim().charAt(0) || "?").toUpperCase();
   // Handle Android hardware back button for the Notifications page
@@ -407,7 +407,7 @@ export default function AccountScreen() {
 
     return () => subscription.remove();
   }, [showNotificationsPage]);
-  // â”€â”€ Render Notifications Page â”€â”€
+  // Render Notifications Page
   if (showNotificationsPage) {
     return (
       <View
@@ -565,7 +565,7 @@ export default function AccountScreen() {
     );
   }
 
-  // â”€â”€ Render Main Account Page â”€â”€
+  // Render Main Account Page
   return (
     <View
       style={[styles.root, { backgroundColor: isDark ? "#000000" : "#f2f2f7" }]}
@@ -630,38 +630,6 @@ export default function AccountScreen() {
           </View>
         </SettingsSection>
 
-        {/* <SettingsSection title="" theme={theme}>
-          <SettingsRow
-            theme={theme}
-            title="Setup Profile"
-            subtitle={DISCLAIMER}
-            isLast
-          />
-        </SettingsSection> */}
-
-        {/* <SettingsSection title="Subscription" theme={theme}>
-          <SettingsRow
-            theme={theme}
-            title="Upgrade to Family"
-            isLast={false}
-          />
-          <SettingsRow
-            theme={theme}
-            title="Manage Subscription"
-            isLast={false}
-          />
-          <SettingsRow
-            theme={theme}
-            title="Country/Region"
-            isLast={false}
-          />
-          <SettingsRow
-            theme={theme}
-            title="Redeem Code"
-            isLast
-          />
-        </SettingsSection> */}
-
         <SettingsSection title="Notifications" theme={theme}>
           <SettingsRow
             theme={theme}
@@ -721,7 +689,7 @@ export default function AccountScreen() {
                   activeOpacity={0.7}
                 >
                   <Text style={[styles.modalHeaderBtn, { color: theme.text }]}>
-                    âœ•
+                    X
                   </Text>
                 </TouchableOpacity>
 
@@ -790,7 +758,6 @@ export default function AccountScreen() {
                       style={[
                         styles.modalSaveBtnText,
                         {
-                          // Change this to whatever color you want
                           color: canContinue
                             ? accent
                             : isDark
@@ -1026,7 +993,7 @@ const styles = StyleSheet.create({
   },
   modalFooter: {
     flexDirection: "row",
-    justifyContent: "flex-end", // Pushes items to the right
+    justifyContent: "flex-end",
     paddingHorizontal: 20,
     marginTop: 10,
     minHeight: 30,
@@ -1041,7 +1008,6 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_FONT,
     fontWeight: "600",
   },
-  // ADD THESE NEW HEADER STYLES:
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1074,4 +1040,3 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_FONT,
   },
 });
-

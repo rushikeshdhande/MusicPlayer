@@ -1,4 +1,4 @@
-﻿// src/services/audioTags/tagService.ts
+// src/services/audioTags/tagService.ts
 import * as FileSystem from "expo-file-system/legacy";
 
 export interface AudioTags {
@@ -9,7 +9,7 @@ export interface AudioTags {
   // ...other fields
 }
 
-// â”€â”€ Module-level tag cache (survives across screens) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬ Module-level tag cache (survives across screens) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const tagCache = new Map<string, AudioTags>();
 
 export const getCachedTags = (songId: string): AudioTags | undefined =>
@@ -22,7 +22,7 @@ export const setCachedTags = (songId: string, tags: AudioTags): void => {
   tagCache.set(songId, tags);
 };
 
-// â”€â”€ Module-level artwork cache (for instant cover display) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬ Module-level artwork cache (for instant cover display) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const artworkCache = new Map<string, string>();
 
 export const setCachedArtwork = (songId: string, uri: string): void => {
@@ -32,7 +32,7 @@ export const setCachedArtwork = (songId: string, uri: string): void => {
 export const getCachedArtwork = (songId: string): string | undefined =>
   artworkCache.get(songId);
 
-// â”€â”€ Base64 â†’ bytes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬ Base64 Ã¢â€ â€™ bytes Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 const B64_CHARS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const B64_LOOKUP = (() => {
@@ -173,7 +173,7 @@ const isUnknownArtist = (a?: string | null): boolean => {
   return /^<?\s*unknown(\s+artist)?\s*>?$/i.test(a.trim());
 };
 
-// Filename fallback â€” "Artist - Movie.mp3"
+// Filename fallback Ã¢â‚¬â€ "Artist - Movie.mp3"
 const fromFilename = (
   uri: string,
   kind: "album" | "artist",

@@ -20,7 +20,8 @@ const LOOK = {
     color: "#ffffff",
     topOpacity: 0.85,
     midOpacity: 0.45,
-    fadeExtra: 65, // 👈 INCREASED from 26 to 65 (makes it spread further down)
+      fadeExtra: 35, // 👈 INCREASED from 18 to 65 (makes it spread further down)
+
     shadowHeight: 0, 
     shadowOpacity: 0.14,
   },
@@ -28,7 +29,7 @@ const LOOK = {
     color: "#000000",
     topOpacity: 0.92,
     midOpacity: 0.55,
-    fadeExtra: 65, // 👈 INCREASED from 18 to 65 (makes it spread further down)
+    fadeExtra: 35, // 👈 INCREASED from 18 to 65 (makes it spread further down)
     shadowHeight: 0, 
     shadowOpacity: 0.55,
   },
@@ -112,8 +113,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
-    zIndex: 1100, 
-    elevation: 1100, 
+    zIndex: 10,
+    elevation: 10,
   },
   layer: {
     position: "absolute",

@@ -18,7 +18,7 @@
 -keep class com.facebook.react.** { *; }
 -keep class com.swmansion.reanimated.** { *; }
 -keep class com.swmansion.gesturehandler.** { *; }
--keep class com.doublesymmetry.trackplayer.** { *; }
+-keep class com.rntp.player.** { *; }
 -keep class com.reactnative.** { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**

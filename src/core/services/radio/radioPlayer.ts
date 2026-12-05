@@ -1,39 +1,49 @@
-﻿import type { RadioStation } from "./radioApi";
+// src/core/services/radio/radioPlayer.ts
+import type { RadioStation } from "./radioApi";
 import { useRadioStore } from "../../stores/radioStore";
 import { usePlayerStore } from "../../stores/playerStore";
 import { useVideoStore } from "../../stores/videoStore";
 import { getTrackPlayer } from "../audio/trackPlayerSafe";
-import { waitForPlayerSetup } from "../audio/playerSetup";
+import { waitForPlayerSetup, pushQueue } from "../audio/playerSetup";
 
 const streamUrl = (s: RadioStation) => s.url_resolved || s.url;
 
 export async function startRadioStation(station: RadioStation): Promise<void> {
+  const url = streamUrl(station);
+  if (!url) throw new Error("Station has no stream URL");
+
   await waitForPlayerSetup();
   const TP = getTrackPlayer();
 
-  // stop any video
+  // Stop any video that's playing
   try {
     if (useVideoStore.getState().current) useVideoStore.getState().close();
   } catch {}
+
+  // Clear current queue so radio is the only item
+  try {
+    await TP.reset?.();
+  } catch (e) {
+    console.warn("[radio] reset failed (non-fatal):", e);
+  }
 
   useRadioStore
     .getState()
     .setStation(station, usePlayerStore.getState().queue);
 
-  await TP.setMediaItems(
-    [
-      {
-        mediaId: `radio:${station.stationuuid}`,
-        url: streamUrl(station),
-        title: station.name,
-        artist: radioSubtitle(station),
-        albumTitle: "Live Radio",
-        artworkUrl: station.favicon || undefined,
-        duration: 0,
-      },
-    ],
-    0,
-  );
+  await pushQueue(TP, [
+    {
+      mediaId: `radio:${station.stationuuid}`,
+      url,
+      title: station.name || "Bollywood 2010's",
+      artist: radioSubtitle(station),
+      albumTitle: "Live Radio",
+      artworkUrl: station.favicon || undefined,
+      duration: 0,
+      isLiveStream: true,
+    },
+  ]);
+
   await TP.play();
   usePlayerStore.getState().setPlaying(true);
 }
@@ -63,7 +73,9 @@ export async function toggleRadioPlayback(): Promise<void> {
 }
 
 export function isRadioPlaying(): boolean {
-  return usePlayerStore.getState().isPlaying && !!useRadioStore.getState().station;
+  return (
+    usePlayerStore.getState().isPlaying && !!useRadioStore.getState().station
+  );
 }
 
 export function radioSubtitle(station: RadioStation | null): string {

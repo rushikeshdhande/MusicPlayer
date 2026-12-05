@@ -48,3 +48,7 @@ secrets.json
 *.bak
 index copy.js
 ALL-CODE.txt
+
+.env.local
+
+android/sentry.properties

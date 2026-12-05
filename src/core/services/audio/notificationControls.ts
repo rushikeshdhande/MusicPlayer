@@ -59,7 +59,10 @@ let loggedKeys = false;
  */
 export async function applyNotificationCommands(): Promise<void> {
   const TP: any = TrackPlayer;
-  if (typeof TP.setCommands !== "function") return;
+  if (typeof TP.setCommands !== "function") {
+    console.log("[RNTP] setCommands is NOT available");
+    return;
+  }
 
   if (!loggedKeys) {
     loggedKeys = true;
@@ -68,35 +71,23 @@ export async function applyNotificationCommands(): Promise<void> {
 
   const { isFav, shuffle } = readState();
 
-  const shuffleCmd = findCommand(["Shuffle", "ShuffleMode"], /shuffle/i);
-
+  // Basic buttons only. No system shuffle command, so shuffle is
+  // always sent as a custom button (star + shuffle after next).
   const capabilities = [
     findCommand(["PlayPause"], /play/i),
     findCommand(["Next", "SkipToNext"], /next/i),
     findCommand(["Previous", "SkipToPrevious"], /prev/i),
     findCommand(["Seek", "SeekTo"], /seek/i),
-    shuffleCmd,
-    findCommand(["Stop"], /^stop$/i),
   ].filter((c) => c !== undefined);
 
-  // If the player has no shuffle command, show shuffle as a custom button.
-  // If it does, use the system one and keep only the star as custom.
-  const customActions =
-    shuffleCmd !== undefined
-      ? buildCustomActions(isFav, shuffle).filter(
-          (a) => a.action !== CUSTOM_ACTION.Shuffle,
-        )
-      : buildCustomActions(isFav, shuffle);
+  const customActions = buildCustomActions(isFav, shuffle);
 
   try {
     await TP.setCommands({ capabilities, customActions });
+    console.log("[RNTP] setCommands OK", JSON.stringify(customActions));
   } catch (err: any) {
-    console.log("[RNTP] setCommands(with customActions) failed:", err?.message);
-    try {
-      await TP.setCommands({ capabilities });
-    } catch (err2: any) {
-      console.log("[RNTP] setCommands failed:", err2?.message);
-    }
+    // No silent fallback. Show the real error so we can see what failed.
+    console.log("[RNTP] setCommands FAILED:", err?.message ?? err);
   }
 }
 

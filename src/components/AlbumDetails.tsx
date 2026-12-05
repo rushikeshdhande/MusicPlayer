@@ -1,4 +1,4 @@
-// src/screens/AlbumDetailsScreen.tsx
+// src/components/AlbumDetails.tsx
 import React, {
   useCallback,
   useEffect,
@@ -18,15 +18,17 @@ import {
   Animated,
   Easing,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Path, Defs, LinearGradient, Stop, Rect } from "react-native-svg";
 import { BlurView, BlurTargetView } from "expo-blur";
 import { getColors } from "react-native-image-colors";
 import type { ComponentRef } from "react";
+import SparkleOverlay from "./SparkleOverlay";
 // -- Components ----------------------------------------------
 import { GlassIconBtn } from "./LibraryPageHeaders";
 import { GlassBG } from "./GlassCard";
@@ -111,6 +113,170 @@ const ShareSvg = ({
   </Svg>
 );
 
+// ============================================================
+//  LIVE ALBUM HERO  (single-song albums with livePreview: true)
+//  - backImage : background (forest etc.)
+//  - frontImage: transparent PNG/WebP cutout (characters + title)
+//  Back zooms in while front zooms out, smoothly, in a loop.
+// ============================================================
+//  LIVE ALBUM HERO  (single-song albums with livePreview: true)
+//  - backImage  : background (forest etc.)          — zooms IN
+//  - middleImage: mid layer (characters/foreground) — subtle drift
+//  - frontImage : transparent PNG/WebP cutout       — zooms OUT
+const LiveAlbumHero = React.memo(function LiveAlbumHero({
+  backImage,
+  middleImage,
+  frontImage,
+  bgColor,
+  sparkle = true,
+  sparkleCount = 20,
+}: {
+  backImage: string;
+  middleImage?: string;
+  frontImage: string;
+  bgColor: string;
+  sparkle?: boolean;
+  sparkleCount?: number;
+}) {
+  const { width } = useWindowDimensions();
+  const height = Math.round(width * 1.12);
+
+  const t = useRef(new Animated.Value(0)).current;
+  const enter = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(enter, {
+      toValue: 1,
+      duration: 800,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(t, {
+          toValue: 1,
+          duration: 6000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(t, {
+          toValue: 0,
+          duration: 6000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t, enter]);
+
+  const backScale = t.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.12],
+  });
+  const midScale = t.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1.03, 1.0],
+  });
+  const frontLoopScale = t.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1.06, 1],
+  });
+  const frontEnterScale = enter.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.9, 1],
+  });
+  const frontScale = Animated.multiply(frontLoopScale, frontEnterScale);
+
+  return (
+    <View
+      style={{ width, height, overflow: "hidden", backgroundColor: bgColor }}
+    >
+      {/* 1. BACK */}
+      <Animated.Image
+        source={{ uri: backImage }}
+        resizeMode="cover"
+        fadeDuration={0}
+        style={[StyleSheet.absoluteFill, { transform: [{ scale: backScale }] }]}
+      />
+
+      {/* 2. MIDDLE */}
+      {middleImage ? (
+        <Animated.Image
+          source={{ uri: middleImage }}
+          resizeMode="cover"
+          fadeDuration={0}
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: enter, transform: [{ scale: midScale }] },
+          ]}
+        />
+      ) : null}
+
+      {/* 3. FRONT */}
+      {/* <Animated.Image
+        source={{ uri: frontImage }}
+        resizeMode="cover"
+        fadeDuration={0}
+        style={[
+          StyleSheet.absoluteFill,
+          { opacity: enter, transform: [{ scale: frontScale }] },
+        ]}
+      /> */}
+
+      {/* 4. SPARKLES — on top of all artwork layers */}
+      {sparkle ? (
+        <SparkleOverlay
+          width={width}
+          height={height}
+          count={sparkleCount}
+          seed={11}
+        />
+      ) : null}
+
+      {/* top shade */}
+      <Svg
+        width={width}
+        height={110}
+        style={{ position: "absolute", top: 0 }}
+        pointerEvents="none"
+      >
+        <Defs>
+          <LinearGradient id="topShade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000" stopOpacity={0.4} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width={width} height={110} fill="url(#topShade)" />
+      </Svg>
+
+      {/* bottom fade */}
+      <Svg
+        width={width}
+        height={height * 0.4}
+        style={{ position: "absolute", bottom: 0 }}
+        pointerEvents="none"
+      >
+        <Defs>
+          <LinearGradient id="bottomFade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={bgColor} stopOpacity={0} />
+            <Stop offset="1" stopColor={bgColor} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect
+          x="0"
+          y="0"
+          width={width}
+          height={height * 0.4}
+          fill="url(#bottomFade)"
+        />
+      </Svg>
+    </View>
+  );
+});
+
 const cleanName = (raw?: string | null, fallback = ""): string => {
   if (!raw) return fallback;
   const s = String(raw)
@@ -125,7 +291,7 @@ const cleanName = (raw?: string | null, fallback = ""): string => {
       /\b[a-z0-9-]+\.(?:com|net|org|in|co|se|pk|info|me|cc|xyz|live|fm|io|app|tv|club|site|online)\b/gi,
       " ",
     )
-    .replace(/[\s_\-��|:@~��]+/g, " ")
+    .replace(/[\s_\-\u2013\u2014\u2022\u00B7|:@~]+/g, " ")
     .trim();
   return s || fallback;
 };
@@ -168,6 +334,10 @@ const norm = (v: any): string =>
 const isRemoteUri = (s: any): boolean =>
   typeof s?.uri === "string" &&
   (s.uri.startsWith("http://") || s.uri.startsWith("https://"));
+
+// A file on the phone (never match these against the online catalog)
+const isLocalSong = (s: any): boolean =>
+  /^(file:|content:|\/)/i.test(String(s?.uri ?? s?.path ?? s?.url ?? ""));
 
 // -- Colour helpers ------------------------------------------
 const hexToRgb = (hex: string): { r: number; g: number; b: number } | null => {
@@ -413,7 +583,12 @@ export default function AlbumDetailsScreen() {
   }, [artworkMap]);
 
   const albumSongs = useMemo(() => {
-    const catalog = findCatalogAlbum(albumName, routeSongIds);
+    const routeIdSet = new Set((routeSongIds ?? []).map(String));
+    const picked = songs.filter((s: any) => routeIdSet.has(String(s.id)));
+    const isLocalAlbum = picked.length > 0 && picked.every(isLocalSong);
+    const catalog = isLocalAlbum
+      ? undefined
+      : findCatalogAlbum(albumName, routeSongIds);
     const target = cleanName(
       catalog?.name ?? albumName,
       UNKNOWN_ALBUM,
@@ -427,7 +602,9 @@ export default function AlbumDetailsScreen() {
 
       if (!isUnknownTarget) {
         list = list.filter(
-          (s: any) => !hasCachedTags(s.id) || albumKeyOf(s) === target,
+          // local songs were already grouped by the Albums screen
+          (s: any) =>
+            isLocalSong(s) || !hasCachedTags(s.id) || albumKeyOf(s) === target,
         );
       }
 
@@ -457,7 +634,13 @@ export default function AlbumDetailsScreen() {
         .trim()
         .toLowerCase();
 
-      const keys = [idKey, numKey, uriKey, titleKey].filter(Boolean);
+      // two different local files may share a title ("Track 01")
+      const keys = [
+        idKey,
+        numKey,
+        uriKey,
+        isLocalSong(s) ? "" : titleKey,
+      ].filter(Boolean);
 
       if (keys.some((k) => seen.has(k))) return false;
 
@@ -478,13 +661,33 @@ export default function AlbumDetailsScreen() {
 
   const catalogAlbum = useMemo(
     () =>
-      findCatalogAlbum(
-        albumName,
-        routeSongIds ?? albumSongs.map((s: any) => s.id),
-      ),
+      albumSongs.length > 0 && albumSongs.every(isLocalSong)
+        ? undefined
+        : findCatalogAlbum(
+            albumName,
+            routeSongIds ?? albumSongs.map((s: any) => s.id),
+          ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [albumName, routeSongIds, albumSongs, catalogVersion, catalogReady],
   );
+
+  // -- Live preview: only for single-song albums with both images --
+  // -- Live preview: only for single-song albums with both images --
+  const liveBackImage: string | undefined = (catalogAlbum as any)?.backImage;
+  const liveMiddleImage: string | undefined = (catalogAlbum as any)
+    ?.middleImage;
+  const liveFrontImage: string | undefined = (catalogAlbum as any)?.frontImage;
+  const liveEnabled =
+    !!(catalogAlbum as any)?.livePreview &&
+    !!liveBackImage &&
+    !!liveFrontImage &&
+    albumSongs.length === 1;
+
+  // Sparkle config (defaults: on, 20 dots). Driven by the album JSON.
+  const liveSparkle = (catalogAlbum as any)?.sparkle !== false;
+  const liveSparkleCount = Number((catalogAlbum as any)?.sparkleCount) || 20;
+  // -- For single-song album, use the frontImage as the overlay image --
+  const singleSongOverlayImage = liveEnabled ? liveFrontImage : undefined;
 
   const selectedSongIndex = useMemo(() => {
     if (!selectedSongId && !selectedSongNumericId) return -1;
@@ -515,7 +718,7 @@ export default function AlbumDetailsScreen() {
         !requestedRef.current.has(s.id),
     );
 
-    // ? Nothing to read: do NOT bump tagVersion (this was the infinite loop)
+    // Nothing to read: do NOT bump tagVersion (this was the infinite loop)
     if (missing.length === 0) {
       setTagsLoaded(true);
       return;
@@ -574,7 +777,6 @@ export default function AlbumDetailsScreen() {
     const remoteSong = isRemoteUri(song);
     const tags = getCachedTags(song.id);
 
-    // ?????? existing code ??????? ??? ???
     // 1. First priority: Song Artist
     const songArtist = remoteSong
       ? (song?.artist ?? tags?.artist)
@@ -1053,7 +1255,7 @@ export default function AlbumDetailsScreen() {
   }, [selectedSong]);
 
   const isRemoteSong = (song: any): boolean => {
-    if (!song) return false;
+    if (!song || isLocalSong(song)) return false;
 
     const songId = String(song.id ?? "");
     const songNumericId = String(song.numericId ?? "");
@@ -1092,7 +1294,6 @@ export default function AlbumDetailsScreen() {
           <View pointerEvents="none" style={styles.selectedSongBackground} />
         )}
 
-        {/* Playing Dot - only when NOT favorite */}
         {/* Playing Dot - only when NOT favorite */}
         <View style={styles.dotCol}>
           {!isFav && isCurrent ? (
@@ -1315,23 +1516,23 @@ export default function AlbumDetailsScreen() {
           data={albumSongs}
           keyExtractor={(it: any) => `${it.id ?? ""}-${it.numericId ?? ""}`}
           renderItem={renderSong}
-           initialNumToRender={12}
-  maxToRenderPerBatch={8}
-  updateCellsBatchingPeriod={40}
-  windowSize={7}
-  removeClippedSubviews={Platform.OS === "android"}
-
-  getItemLayout={(data, index) => ({
-    length: albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12,
-    offset:
-      index * (albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12),
-    index,
-  })}
+          initialNumToRender={12}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === "android"}
+          getItemLayout={(data, index) => ({
+            length: albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12,
+            offset:
+              index * (albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12),
+            index,
+          })}
           style={{ opacity: showLoading ? 0 : 1 }}
           pointerEvents={showLoading ? "none" : "auto"}
           contentContainerStyle={{
             paddingBottom: 200,
-            paddingTop: insets.top + HEADER_CONTENT_H + 20,
+            // live hero goes behind the header, so no top padding
+            paddingTop: liveEnabled ? 0 : insets.top + HEADER_CONTENT_H + 20,
           }}
           showsVerticalScrollIndicator={false}
           onScroll={onScroll}
@@ -1349,32 +1550,43 @@ export default function AlbumDetailsScreen() {
           )}
           ListHeaderComponent={
             <View>
-              <View style={styles.heroWrap}>
-                <Image
-                  source={
-                    albumArtwork ? { uri: albumArtwork } : MUSIC_DEFAULT_PNG
-                  }
-                  style={styles.hero}
-                  fadeDuration={0}
+              {liveEnabled ? (
+                <LiveAlbumHero
+                  backImage={liveBackImage as string}
+                  middleImage={liveMiddleImage}
+                  frontImage={liveFrontImage as string}
+                  bgColor={screenBg}
+                  sparkle={liveSparkle}
+                  sparkleCount={liveSparkleCount}
                 />
-                <Animated.View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    {
-                      opacity: blurOpacity,
-                      borderRadius: 8,
-                      overflow: "hidden",
-                    },
-                  ]}
-                  pointerEvents="none"
-                >
-                  <BlurView
-                    intensity={50}
-                    tint="dark"
-                    style={StyleSheet.absoluteFill}
+              ) : (
+                <View style={styles.heroWrap}>
+                  <Image
+                    source={
+                      albumArtwork ? { uri: albumArtwork } : MUSIC_DEFAULT_PNG
+                    }
+                    style={styles.hero}
+                    fadeDuration={0}
                   />
-                </Animated.View>
-              </View>
+                  <Animated.View
+                    style={[
+                      StyleSheet.absoluteFill,
+                      {
+                        opacity: blurOpacity,
+                        borderRadius: 8,
+                        overflow: "hidden",
+                      },
+                    ]}
+                    pointerEvents="none"
+                  >
+                    <BlurView
+                      intensity={50}
+                      tint="dark"
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </Animated.View>
+                </View>
+              )}
 
               <View style={styles.titleWrap}>
                 <Text
@@ -1407,7 +1619,7 @@ export default function AlbumDetailsScreen() {
                 </Text>
               </View>
 
-              {/* Genre � Year � Lossless */}
+              {/* Genre • Year • Lossless */}
               <View style={styles.metaRow}>
                 <Text
                   style={[styles.meta, { color: subTextColor }]}
@@ -1415,9 +1627,9 @@ export default function AlbumDetailsScreen() {
                   ellipsizeMode="tail"
                 >
                   {albumGenre}
-                  {" � "}
+                  {" \u2022 "}
                   {albumYear}
-                  {" � "}
+                  {" \u2022 "}
                 </Text>
                 <Image
                   source={LOSSLESS_ICON}
@@ -1710,7 +1922,7 @@ export default function AlbumDetailsScreen() {
                           style={[styles.optionText, { color: theme.text }]}
                           numberOfLines={1}
                         >
-                          {`? ${pl.name}`}
+                          {`\u2022 ${pl.name}`}
                         </Text>
                       </TouchableOpacity>
                     ))
@@ -1724,7 +1936,7 @@ export default function AlbumDetailsScreen() {
                   <Text
                     style={[styles.optionText, { color: theme.textSecondary }]}
                   >
-                    {"? Back"}
+                    {"\u2039 Back"}
                   </Text>
                 </TouchableOpacity>
               </View>

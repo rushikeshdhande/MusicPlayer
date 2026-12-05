@@ -1,9 +1,5 @@
 # Music App — Development & Build Commands
 
-A consolidated command reference for the Expo / React Native Android music app.
-
-> **Check paths before running commands.** These notes include both `E:\Music\mobile` (Expo project) and `E:\Music\android` (native Android/Gradle project). Use the folder that actually exists in your setup.
-
 ## 1. Start the Expo development server
 
 From the Expo project directory:
@@ -12,9 +8,7 @@ From the Expo project directory:
 cd E:\Music\mobile
 npx expo start --dev-client
 ```
-
-To start using the development-client launcher scheme (if configured in the project):
-
+ 
 ```powershell
 npx expo start --dev-client --scheme expo-dev-launcher
 ```
@@ -26,8 +20,7 @@ cd E:\Music\mobile
 npx expo run:android
 ```
 
-If native Android files need to be regenerated from Expo config (this deletes and recreates generated native project files; back up any custom native changes first):
-
+ 
 ```powershell
 cd E:\Music\mobile
 npx expo prebuild --clean --platform android
@@ -40,18 +33,11 @@ npx expo run:android
 adb uninstall com.netease.cloudmusic
 ```
 
-## 4. Build APKs with Gradle
-
-Run these from the native Android project directory (adjust the path if your Android folder is inside `mobile`):
-
 ```powershell
 cd E:\Music\android
 .\gradlew assembleDebug
 ```
 
-Debug APK output (for the standalone native project path shown above):
-
-```text
 E:\Music\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
@@ -210,8 +196,6 @@ Write-Host "`nDONE: ALL-CODE.txt created successfully"
 
 ## 14. Export selected project files to a combined text file
 
-This is a compact alternative that collects common root config files, `src` files and patch files:
-
 ```powershell
 $out = 'ALL-CODE.txt'
 if (Test-Path $out) { Remove-Item $out -Force }
@@ -235,11 +219,14 @@ Write-Host "DONE -> $out" -ForegroundColor Green
 Write-Host "Files: $($all.Count)"
 Write-Host "Size: $([math]::Round((Get-Item $out).Length/1KB,1)) KB"
 ```
-
-## 15. Useful checks
-
-```powershell
+ 
 adb devices
 npx expo-doctor
 npx tsc --noEmit
 ```
+
+eas build -p android --profile production
+eas build -p android --profile development
+
+cd E:\Music\mobile
+eas update --channel production --environment production --platform android --message "Bug fixes"

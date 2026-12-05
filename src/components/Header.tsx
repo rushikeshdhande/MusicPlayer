@@ -8,7 +8,6 @@ import {
   Modal,
   Pressable,
   Animated,
-  Easing,
   Image,
   ScrollView,
 } from "react-native";
@@ -41,6 +40,7 @@ const DEFAULT_COLORS = {
   popupColour: "#1c1c1e",
   isDark: true,
 };
+
 const ShareIcon = ({
   size = 22,
   color = "#ffffff",
@@ -55,6 +55,7 @@ const ShareIcon = ({
     />
   </Svg>
 );
+
 const MoreIcon = ({
   size = 22,
   color = "#000",
@@ -99,14 +100,7 @@ type HeaderProps = {
   onDonePress?: () => void;
   hasPins?: boolean;
   onBackPress?: () => void;
-  /**
-   * undefined (default): auto. Arrow shows only when this screen is NOT the
-   *                      first screen of its stack (detail pages).
-   * true:                always show the arrow.
-   * false:               never show the arrow.
-   */
   showBack?: boolean;
-  /** ✅ Custom style for the title (e.g., { fontSize: 22 }) */
   titleStyle?: any;
 };
 
@@ -122,10 +116,9 @@ export default function Header({
   hasPins = false,
   onBackPress,
   showBack,
-  titleStyle, // ✅ Destructured here
+  titleStyle,
 }: HeaderProps) {
   const nav = useNavigation<any>();
-  // This screen's own route (undefined if Header is used outside a screen).
   const route = React.useContext(NavigationRouteContext);
   const insets = useSafeAreaInsets();
 
@@ -142,7 +135,6 @@ export default function Header({
 
   const isDark = !!COLORS.isDark;
 
-  // ── Back button logic (Stabilized to prevent flickering) ───
   const [navState, setNavState] = useState<any>(() => nav.getState?.());
 
   useEffect(() => {
@@ -158,10 +150,6 @@ export default function Header({
     if (showBack !== undefined) return showBack;
     if (onBackPress) return true;
 
-    // ✅ Use THIS screen's position in its stack.
-    // (navState.index is the position of the TOP screen. A screen sitting
-    //  underneath another one — e.g. Library under Albums — would wrongly
-    //  get a back arrow, and keep it when it became visible again.)
     const routes: any[] = navState?.routes ?? [];
     const myIndex = routeKey
       ? routes.findIndex((r) => r.key === routeKey)
@@ -198,7 +186,7 @@ export default function Header({
   });
 
   const [showMenu, setShowMenu] = useState(false);
-  const dropdownScale = useRef(new Animated.Value(0.9)).current;
+  const dropdownScale = useRef(new Animated.Value(0.85)).current;
   const dropdownOpacity = useRef(new Animated.Value(0)).current;
   const menuClosing = useRef(false);
 
@@ -206,22 +194,23 @@ export default function Header({
   const hasEditCategories = typeof onEditCategories === "function";
   const hasOptionsSection = (hasEditPins || hasEditCategories) && !isEditing;
 
+  // 👈 LIQUID ANIMATION (SPRING)
   useEffect(() => {
     if (!showMenu) return;
     menuClosing.current = false;
-    dropdownScale.setValue(0.9);
+    dropdownScale.setValue(0.85); // Start smaller for a stretch effect
     dropdownOpacity.setValue(0);
+    
     Animated.parallel([
-      Animated.timing(dropdownScale, {
+      Animated.spring(dropdownScale, {
         toValue: 1,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
+        friction: 5, // Lower friction = more bounce
+        tension: 60, // Lower tension = slower stretch
         useNativeDriver: true,
       }),
       Animated.timing(dropdownOpacity, {
         toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.quad),
+        duration: 200,
         useNativeDriver: true,
       }),
     ]).start();
@@ -233,15 +222,13 @@ export default function Header({
       menuClosing.current = true;
       Animated.parallel([
         Animated.timing(dropdownScale, {
-          toValue: 0.94,
-          duration: 140,
-          easing: Easing.in(Easing.quad),
+          toValue: 0.9,
+          duration: 150,
           useNativeDriver: true,
         }),
         Animated.timing(dropdownOpacity, {
           toValue: 0,
-          duration: 140,
-          easing: Easing.in(Easing.quad),
+          duration: 150,
           useNativeDriver: true,
         }),
       ]).start(() => {
@@ -380,8 +367,8 @@ export default function Header({
         blurTarget={blurTargetRef}
         settings={{
           tintOpacity: isDark ? 0.02 : 0.4,
-          frostBlur: 5,
-          distortionStrength: 55,
+          frostBlur: 40, // 👈 INCREASED BLUR
+          distortionStrength: 80, // 👈 INCREASED LIQUID DISTORTION
         }}
         style={{ flex: 1 }}
       >
@@ -419,7 +406,7 @@ export default function Header({
                   opacity: headerTitleOpacity,
                   transform: [{ translateY: headerTitleTranslateY }],
                 },
-                titleStyle, // ✅ Title style applied here
+                titleStyle,
               ]}
               numberOfLines={1}
             >
@@ -454,9 +441,9 @@ export default function Header({
                 lightMode={!isDark}
                 blurTarget={blurTargetRef}
                 settings={{
-                  tintOpacity: isDark ? 0.15 : 0.83,
-                  frostBlur: 22,
-                  distortionStrength: 55,
+                  tintOpacity: isDark ? 0.05 : 0.6, // 👈 DARK REDUCED
+                  frostBlur: 40, // 👈 INCREASED BLUR
+                  distortionStrength: 80, // 👈 INCREASED LIQUID DISTORTION
                 }}
                 style={{
                   width: 40,
@@ -492,9 +479,9 @@ export default function Header({
               lightMode={!isDark}
               blurTarget={blurTargetRef}
               settings={{
-                tintOpacity: isDark ? 0.35 : 0.55,
-                frostBlur: 22,
-                distortionStrength: 55,
+                tintOpacity: isDark ? 0.08 : 0.55, // 👈 DARK REDUCED
+                frostBlur: 40, // 👈 INCREASED BLUR
+                distortionStrength: 80, // 👈 INCREASED LIQUID DISTORTION
               }}
               style={{
                 width: 40,
@@ -534,8 +521,8 @@ export default function Header({
             style={[
               styles.dropdownCard,
               {
-                top: insets.top + 50,
-                right: 16,
+                top: insets.top + 65,   // 👈 Pushes the popup down
+                right: 30, 
                 width: POPUP_WIDTH,
                 borderColor: dropdownBorder,
                 opacity: dropdownOpacity,
@@ -589,7 +576,7 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   headerTitle: {
-    fontSize: 30, // This is the default size
+    fontSize: 30,
     fontWeight: "800",
     letterSpacing: -0.5,
   },

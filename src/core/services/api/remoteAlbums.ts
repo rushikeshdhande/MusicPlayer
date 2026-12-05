@@ -1,4 +1,3 @@
-﻿
 export type RemoteSong = {
   id: string;
   numericId: string;
@@ -22,11 +21,17 @@ export type RemoteAlbum = {
   numericId: string;
   name: string;
   artist: string;
+   sparkle?: boolean;       // toggle
+  sparkleCount?: number; 
   artwork: string;
+  livePreview?: boolean;
+  backImage?: string;
+  middleImage?: string;
+  frontImage?: string;
   songs: RemoteSong[];
 };
 
-// Catalog à¤†à¤¤à¤¾ API à¤®à¤§à¥‚à¤¨ load à¤¹à¥‹à¤ˆà¤².
+// Catalog is populated from the API at runtime.
 export const REMOTE_ALBUMS: RemoteAlbum[] = [];
 
 export const ALL_SONGS: RemoteSong[] = [];
@@ -99,4 +104,3 @@ export function findAlbumForSong(
     )
   );
 }
-

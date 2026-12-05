@@ -322,7 +322,14 @@ type UserPlaylist = {
 };
 
 type MergedItem =
-  | { kind: "song"; key: string; ts: number; song: any }
+  | {
+      kind: "song"; // one card per album
+      key: string;
+      ts: number;
+      song: any; // the song used for artwork / long-press menu
+      songs: any[];
+      albumName: string;
+    }
   | { kind: "playlist"; key: string; ts: number; playlist: UserPlaylist }
   | { kind: "fav"; key: string; ts: number };
 
@@ -1138,17 +1145,32 @@ const getSongArtist = useCallback(
     return userPlaylists.filter((p) => editPinnedPlaylistIds[p.id]);
   }, [isEditingPins, pinnedPlaylists, userPlaylists, editPinnedPlaylistIds]);
 
+  const albumOf = useCallback(
+    (s: any): string => {
+      const id = s.id || s._id;
+      const isLocal = /^(file:|content:|\/)/i.test(String(s.uri ?? s.path ?? ""));
+      // online songs: use the catalog's album name so they group reliably
+      const catalogName = isLocal
+        ? undefined
+        : REMOTE_ALBUMS.find((a) =>
+            a.songs.some(
+              (r) =>
+                String(r.id) === String(id) ||
+                String(r.numericId) === String(id),
+            ),
+          )?.name;
+      const raw =
+        catalogName ??
+        (tagData as any)?.[id]?.album ??
+        getCachedTags(id)?.album ??
+        (typeof s.album === "string" ? s.album : undefined);
+      return cleanAlbumName(raw, UNKNOWN_ALBUM);
+    },
+    [tagData],
+  );
+
   const navigateToAlbum = useCallback(
     (song: any) => {
-      const albumOf = (s: any): string => {
-        const id = s.id || s._id;
-        const raw =
-          (tagData as any)?.[id]?.album ??
-          getCachedTags(id)?.album ??
-          (typeof s.album === "string" ? s.album : undefined);
-        return cleanAlbumName(raw, UNKNOWN_ALBUM);
-      };
-
       const albumName = albumOf(song);
       const target = albumName.toLowerCase();
       const isUnknown = target === UNKNOWN_ALBUM.toLowerCase();
@@ -1169,7 +1191,7 @@ const getSongArtist = useCallback(
           artworkMap[song.id || song._id],
       });
     },
-    [songs, artworkMap, nav, tagData],
+    [songs, artworkMap, nav, albumOf],
   );
 
   const renderPinnedSection = () => {
@@ -1341,13 +1363,35 @@ const getSongArtist = useCallback(
   const mergedGrid = useMemo<MergedItem[]>(() => {
     const items: MergedItem[] = [];
 
+    // group songs by album; songs with no album stay on their own
+    const albumMap = new Map<string, { name: string; songs: any[] }>();
     songs.forEach((song: any) => {
       const id = song.id || song._id;
+      const name = albumOf(song);
+      const key =
+        name === UNKNOWN_ALBUM
+          ? `song_${id}`
+          : `album_${name.toLowerCase()}`;
+      const group = albumMap.get(key);
+      if (group) group.songs.push(song);
+      else albumMap.set(key, { name, songs: [song] });
+    });
+
+    albumMap.forEach((group, key) => {
+      const withArt = group.songs.find(
+        (s: any) => s.artwork ?? s.artworkUri ?? artworkMap[s.id || s._id],
+      );
       items.push({
         kind: "song",
-        key: `song_${id}`,
-        ts: getSongTimestamp(song),
-        song,
+        key,
+        // an album is as new as its newest song
+        ts: group.songs.reduce(
+          (max: number, s: any) => Math.max(max, getSongTimestamp(s)),
+          0,
+        ),
+        song: withArt ?? group.songs[0],
+        songs: group.songs,
+        albumName: group.name,
       });
     });
 
@@ -1376,7 +1420,7 @@ const getSongArtist = useCallback(
     sorted.push({ kind: "fav", key: "fav_songs", ts: -1 });
 
     return sorted;
-  }, [songs, playlistPreview]);
+  }, [songs, playlistPreview, albumOf, artworkMap]);
 
   const handlePinToggle = useCallback(async () => {
     if (!contextSong) return;
@@ -1701,7 +1745,11 @@ const getSongArtist = useCallback(
 
     const song = entry.song;
     const songId = song.id || song._id;
-    const isCurrent = currentSong?.id === songId;
+    const isCurrent = entry.songs.some(
+      (s: any) => currentSong?.id === (s.id || s._id),
+    );
+    const cardTitle =
+      entry.songs.length > 1 ? entry.albumName : song.title || "Unknown";
     const artwork =
       (song as any).artwork ?? (song as any).artworkUri ?? artworkMap[songId];
 
@@ -1775,7 +1823,7 @@ const artist = getSongArtist(song);
             { color: isCurrent ? COLORS.iconsColour : COLORS.text },
           ]}
         >
-          {song.title || "Unknown"}
+          {cardTitle}
         </Text>
 
         <Text

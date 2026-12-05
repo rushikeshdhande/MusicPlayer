@@ -135,7 +135,8 @@ const GENERIC_FOLDERS =
   /^(music|audio|sdcard|emulated|0|1|download|downloads|songs|tracks|whatsapp|telegram|recordings|dcim|internal|external|storage)$/i;
 
 const albumFromUri = (uri?: string | null): string | undefined => {
-  if (!uri) return undefined;
+  // content:// URIs have no real folder name (it would show as "media")
+  if (!uri || uri.startsWith("content:")) return undefined;
   try {
     const clean = uri.split("?")[0].split("#")[0];
     const parts = clean.split("/").filter(Boolean);
@@ -597,6 +598,9 @@ const findCatalog = (id: any) => {
 const isRemoteSong = (s: any): boolean =>
   /^https?:\/\//i.test(String(s?.uri ?? s?.url ?? s?.path ?? "")) ||
   !!findCatalog(s?.id);
+const isLocalUri = (uri: any): boolean =>
+  /^(file:|content:|\/)/i.test(String(uri ?? ""));
+
 export default function AlbumScreen() {
   const theme = useTheme();
   const nav = useNavigation<any>();
@@ -728,7 +732,7 @@ export default function AlbumScreen() {
     const initial: Record<string, AudioTags> = {};
     const missing: any[] = [];
 
-    songs.filter(isRemoteSong).forEach((s: any) => {
+    songs.forEach((s: any) => {
       if (hasCachedTags(s.id)) {
         initial[s.id] = getCachedTags(s.id) ?? {};
       } else if (!requestedRef.current.has(s.id)) {
@@ -808,7 +812,7 @@ export default function AlbumScreen() {
   const albums = useMemo<AlbumItem[]>(() => {
     const map = new Map<string, AlbumItem>();
 
-    songs.filter(isRemoteSong).forEach((song: any) => {
+    songs.forEach((song: any) => {
       const tagged = tagData[song.id];
       const cached = getCachedTags(song.id);
       const uri = song.uri ?? song.path;
@@ -817,8 +821,8 @@ export default function AlbumScreen() {
         (tagged?.album && tagged.album.trim()) ||
         (cached?.album && cached.album.trim()) ||
         (typeof song.album === "string" && song.album.trim()) ||
-        albumFromUri(uri);
-      const catalog = findCatalog(song.id);
+        albumFromUri(song.path ?? uri);
+      const catalog = isLocalUri(uri) ? undefined : findCatalog(song.id);
 
       const artist = resolveArtistName({
         taggedAlbumArtist: (tagged as any)?.albumArtist,
