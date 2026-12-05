@@ -134,6 +134,10 @@ export default function Header({
   const COLORS = { ...DEFAULT_COLORS, ...base };
 
   const isDark = !!COLORS.isDark;
+  const solidIcons = COLORS.mode ? COLORS.mode === "dark" : isDark;
+  const iconBg = solidIcons ? (
+    <View pointerEvents="none" style={styles.iconBg} />
+  ) : null;
 
   const [navState, setNavState] = useState<any>(() => nav.getState?.());
 
@@ -453,6 +457,7 @@ export default function Header({
                   justifyContent: "center",
                 }}
               >
+                {iconBg}
                 <TouchableOpacity
                   onPress={onPlusPress}
                   style={{
@@ -491,6 +496,7 @@ export default function Header({
                 justifyContent: "center",
               }}
             >
+              {iconBg}
               <TouchableOpacity
                 onPress={() => setShowMenu(true)}
                 style={{
@@ -583,6 +589,11 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  iconBg: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 20,
+    backgroundColor: "#1a1a1a",
   },
   plusIconImage: {
     width: 21,

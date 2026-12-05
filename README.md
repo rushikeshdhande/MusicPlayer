@@ -166,6 +166,7 @@ function Show-Tree($p, $indent = '') {
 }
 Show-Tree .
 ```
+  dsn: 'https://1ec761a508c7d6a771cb0765b655dc3d@o4512494051917824.ingest.us.sentry.io/4512494058012672',
 
 ## 13. Export project source into one text file
 

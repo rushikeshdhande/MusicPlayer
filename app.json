@@ -3,13 +3,13 @@
     "name": "Music",
     "slug": "rushi-music",
     "scheme": "musicrushi",
-    "version": "1.1.5",
+    "version": "1.1.6",
     "runtimeVersion": "1.1.4",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/images/icon.png",
     "android": {
       "package": "com.netease.cloudmusic",
-      "versionCode": 16,
+      "versionCode": 17,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/applogo-adaptive.png",
         "backgroundColor": "#101010"
@@ -35,7 +35,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "music-rushi.vercel.app",
+              "host": "rushikeshdhande.in",
               "pathPrefix": "/in/"
             }
           ],
@@ -51,7 +51,7 @@
       "supportsTablet": true,
       "buildNumber": "8",
       "associatedDomains": [
-        "applinks:music-rushi.vercel.app"
+        "applinks:rushikeshdhande.in"
       ],
       "infoPlist": {
         "UIBackgroundModes": [

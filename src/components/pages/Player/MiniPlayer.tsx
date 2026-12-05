@@ -150,7 +150,7 @@ const DefaultSongArt = React.memo(function DefaultSongArt({
         <Text
           style={{ color: textColor, fontSize: size * 0.5, fontWeight: "700" }}
         >
-          Ã¢â„¢Âª
+          ♪
         </Text>
       )}
     </View>
@@ -535,7 +535,7 @@ const cleanName = (raw?: string | null, fallback = ""): string => {
       /\b[a-z0-9-]+\.(?:com|net|org|in|co|se|pk|info|me|cc|xyz|live|fm|io|app|tv|club|site|online)\b/gi,
       " ",
     )
-    .replace(/[\s_\-Ã¢â‚¬â€œÃ¢â‚¬â€|:@~Ã¢â‚¬Â¢Ã‚Â·]+/g, " ")
+    .replace(/[\s_\-–—|:@~•·]+/g, " ")
     .trim();
   return s || fallback;
 };
@@ -594,6 +594,176 @@ const useSongMeta = (song: any) => {
     (typeof song.album === "string" ? song.album : "");
 
   return { title, artist, album };
+};
+
+// Name shown in the players for a station (key = name stored in the radio store)
+const RADIO_NAME_OVERRIDES: Record<string, string> = {
+  "Bollywood 2010's": "Rushikesh Radio 1",
+};
+// Line shown under the song title in the full-screen radio player
+const RADIO_FROM_LABEL = "From Rushikesh Music";
+const radioDisplayName = (name?: string | null): string => {
+  const n = String(name ?? "").trim();
+  return RADIO_NAME_OVERRIDES[n] || n || "Live Radio";
+};
+
+// ── RADIO: live "now playing" (stream metadata) ────────────────────────────
+type NowPlaying = { title: string; artist: string };
+
+const sameText = (a?: string, b?: string) =>
+  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Reads the live song (stream metadata) from the native player. */
+const useRadioNowPlaying = (
+  active: boolean,
+  stationName: string,
+  stationSubtitle: string,
+): NowPlaying | null => {
+  const [np, setNp] = useState<NowPlaying | null>(null);
+
+  useEffect(() => {
+    setNp(null);
+    if (!active) return;
+
+    let cancelled = false;
+    const TP: any = TrackPlayer as any;
+
+    const read = async () => {
+      try {
+        const item: any =
+          typeof TP.getActiveMediaItem === "function"
+            ? await TP.getActiveMediaItem()
+            : typeof TP.getActiveTrack === "function"
+              ? await TP.getActiveTrack()
+              : null;
+        if (cancelled || !item) return;
+
+        let title = String(item.title ?? "").trim();
+        let artist = String(item.artist ?? "").trim();
+
+        // ignore values that are just the station name / genre we set ourselves
+        if (sameText(title, stationName)) title = "";
+        if (sameText(artist, stationName) || sameText(artist, stationSubtitle))
+          artist = "";
+
+        // some streams send "Artist - Title" in a single string
+        if (title && !artist && title.includes(" - ")) {
+          const [a, ...rest] = title.split(" - ");
+          artist = a.trim();
+          title = rest.join(" - ").trim();
+        }
+
+        if (!title) {
+          setNp((p) => (p ? null : p));
+          return;
+        }
+        setNp((p) =>
+          p && p.title === title && p.artist === artist ? p : { title, artist },
+        );
+      } catch {}
+    };
+
+    read();
+    const timer = setInterval(read, 2000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [active, stationName, stationSubtitle]);
+
+  return np;
+};
+
+// ── RADIO: cover art for the live song (iTunes Search, no API key) ─────────
+const radioArtCache = new Map<string, string | null>();
+
+const fetchSongArt = async (
+  artist: string,
+  title: string,
+): Promise<string | null> => {
+  const key = `${artist}|${title}`.toLowerCase();
+  if (radioArtCache.has(key)) return radioArtCache.get(key) ?? null;
+
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const term = encodeURIComponent(`${artist} ${title}`.trim());
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${term}&entity=song&limit=1`,
+      { signal: ctrl.signal },
+    );
+    const json: any = await res.json();
+    const raw: string | undefined = json?.results?.[0]?.artworkUrl100;
+    const art = raw ? raw.replace(/\/\d+x\d+bb\./, "/600x600bb.") : null;
+    radioArtCache.set(key, art);
+    if (radioArtCache.size > 100) {
+      radioArtCache.delete(radioArtCache.keys().next().value as string);
+    }
+    return art;
+  } catch {
+    return null; // don't cache failures, retry on next song
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+const useRadioSongArt = (np: NowPlaying | null): string | null => {
+  const [art, setArt] = useState<string | null>(null);
+  const title = np?.title ?? "";
+  const artist = np?.artist ?? "";
+
+  useEffect(() => {
+    setArt(null);
+    if (!title) return;
+    let cancelled = false;
+    fetchSongArt(artist, title).then((u) => {
+      if (!cancelled) setArt(u);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [title, artist]);
+
+  return art;
+};
+
+// ── RADIO: push the cover to the native notification / lock screen ────────
+let loggedTpMethods = false;
+
+const pushArtworkToNotification = async (art: string): Promise<void> => {
+  const TP: any = TrackPlayer as any;
+  if (!loggedTpMethods) {
+    loggedTpMethods = true;
+    try {
+      console.log(
+        "[MiniPlayer] TrackPlayer methods:",
+        Object.keys(TP).filter((k) => typeof TP[k] === "function").join(", "),
+      );
+    } catch {}
+  }
+
+  try {
+    let idx = 0;
+    if (typeof TP.getActiveMediaItemIndex === "function") {
+      idx = (await TP.getActiveMediaItemIndex()) ?? 0;
+    } else if (typeof TP.getActiveTrackIndex === "function") {
+      idx = (await TP.getActiveTrackIndex()) ?? 0;
+    }
+
+    if (typeof TP.updateNowPlayingMetadata === "function") {
+      await TP.updateNowPlayingMetadata({ artwork: art, artworkUrl: art });
+    } else if (typeof TP.updateMetadataForTrack === "function") {
+      await TP.updateMetadataForTrack(idx, { artwork: art, artworkUrl: art });
+    } else if (typeof TP.updateMediaItem === "function") {
+      await TP.updateMediaItem(idx, { artworkUrl: art, artwork: art });
+    } else if (typeof TP.updateMediaItemMetadata === "function") {
+      await TP.updateMediaItemMetadata(idx, { artworkUrl: art, artwork: art });
+    } else {
+      console.log("[MiniPlayer] no TrackPlayer method found to update artwork");
+    }
+  } catch (e) {
+    console.log("[MiniPlayer] notification artwork update failed:", e);
+  }
 };
 
 type MiniPlayerProps = {
@@ -815,7 +985,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
   const isVideoRef = useRef(isVideo);
   isVideoRef.current = isVideo;
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ RADIO (live station) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── RADIO (live station) ──────────────────────────────────────────────
   const radioStation = useRadioStore((s) => s.station);
   const isRadio = !!radioStation && !isVideo;
   const isRadioRef = useRef(isRadio);
@@ -826,6 +996,26 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
   );
   // What the mini player / full player shows: radio station OR the current song.
   const song: any = isRadio ? radioSong : musicSong;
+
+  // Live song name coming from the stream (same one the notification shows)
+  const radioNow = useRadioNowPlaying(
+    isRadio,
+    radioStation?.name ?? "",
+    radioStation ? radioSubtitle(radioStation) : "",
+  );
+
+  const radioLabel = radioDisplayName(radioStation?.name);
+  const radioSongArt = useRadioSongArt(radioNow);
+
+  // Keep the notification / lock-screen cover in sync with the live song
+  const stationArt: string | null =
+    (radioSong as any)?.artwork ?? (radioSong as any)?.albumArt ?? null;
+  useEffect(() => {
+    if (!isRadio) return;
+    const target = radioSongArt ?? stationArt;
+    if (!target) return;
+    void pushArtworkToNotification(target);
+  }, [isRadio, radioSongArt, stationArt]);
 
   const videoIdx = (videoQueue || []).findIndex(
     (v: any) => v?.id === videoCurrent?.id,
@@ -870,22 +1060,23 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
       usePlayerStore.getState().setPlaying(false);
     }
   }, [musicEnded, isVideo]);
+
   const displayTitle = isVideo
     ? (videoCurrent.title ?? "")
     : isRadio
-      ? radioStation?.name || "Live Radio"
+      ? radioNow?.title || radioLabel
       : meta.title;
   const displayArtist = isVideo
     ? (videoCurrent.artist ?? "")
     : isRadio
-      ? radioStation
-        ? radioSubtitle(radioStation)
+      ? radioNow
+        ? [radioNow.artist, radioLabel].filter(Boolean).join(" • ")
         : ""
       : meta.artist;
   const miniTitle = isVideo
     ? videoCurrent.title || "Untitled"
     : isRadio
-      ? radioStation?.name || "Live Radio"
+      ? radioNow?.title || radioLabel
       : (song as any)?.title || "Untitled";
   const itemKey: string | number = isVideo
     ? `v:${videoCurrent.id}`
@@ -893,7 +1084,9 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
 
   const artworkUri = isVideo
     ? normalizeArtwork(videoCurrent.thumbnail)
-    : normalizeArtwork(
+    : isRadio && radioSongArt
+      ? radioSongArt
+      : normalizeArtwork(
         (song as any)?.artwork ??
           (song as any)?.albumArt ??
           (song ? getCachedArtwork((song as any).id) : null) ??
@@ -1108,7 +1301,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
   );
   const artColor = dynamicBg
     ? isRadio && artColorRaw === FALLBACK_BG
-      ? radioFallbackColor(displayTitle)
+      ? radioFallbackColor(radioStation?.name ?? displayTitle)
       : artColorRaw
     : FALLBACK_BG;
 
@@ -1147,9 +1340,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
 
   const expand = useCallback(() => settle(1), [settle]);
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ RADIO: open the full-screen player as soon as a station starts Ã¢â€â‚¬Ã¢â€â‚¬
-
-  // Ã¢â€â‚¬Ã¢â€â‚¬ RADIO: a song / playlist was started -> leave radio mode Ã¢â€â‚¬Ã¢â€â‚¬
+  // ── RADIO: a song / playlist was started -> leave radio mode ──
   const queueNow = usePlayerStore((st) => st.queue);
   useEffect(() => {
     const r = useRadioStore.getState();
@@ -1510,7 +1701,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
   const sheetMovie = isVideo
     ? ""
     : isRadio
-      ? "Live Radio"
+      ? radioLabel
       : fileTags?.album || (song as any).album || "Unknown Movie";
 
   const bgTop = progress.interpolate({
@@ -1861,7 +2052,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                       >
                         {miniTitle}
                       </Text>
-                      {displayArtist && !isRadio ? (
+                      {displayArtist ? (
                         <Text
                           numberOfLines={1}
                           style={[
@@ -1928,7 +2119,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                   {isRadio ? (
                     <RadioExpandedPreview
                       title={displayTitle}
-                      subtitle={displayArtist}
+                      subtitle={radioNow?.artist || RADIO_FROM_LABEL}
                       isPlaying={isPlaying}
                       onTogglePlay={handlePlayPause}
                       onOpenOptions={() => setShowOptions(true)}
@@ -1986,7 +2177,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                   ) : isRadio ? (
                     <RadioArt
                       uri={artworkUri}
-                      name={displayTitle}
+                      name={radioStation?.name ?? displayTitle}
                       size={artFixedSize}
                     />
                   ) : (
@@ -2062,7 +2253,11 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                 ]}
               >
                 {isRadio ? (
-                  <RadioArt uri={artworkUri} name={displayTitle} size={80} />
+                  <RadioArt
+                    uri={artworkUri}
+                    name={radioStation?.name ?? displayTitle}
+                    size={80}
+                  />
                 ) : (
                   <SmoothArt uri={artworkUri} size={80} />
                 )}
@@ -2197,7 +2392,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                 >
                   <Text style={[styles.optionLabel, { color: theme.text }]}>
                     {sleep.isActive
-                      ? `Sleep Timer Ã‚Â· ${formatTimer(sleep.remainingSec ?? 0)}`
+                      ? `Sleep Timer · ${formatTimer(sleep.remainingSec ?? 0)}`
                       : "Sleep Timer"}
                   </Text>
                 </TouchableOpacity>
@@ -2281,7 +2476,7 @@ export default function MiniPlayer({ blurTargetRef }: MiniPlayerProps = {}) {
                       <Text
                         style={{ color: theme.textSecondary, fontSize: 18 }}
                       >
-                        Ã¢â„¢Âª
+                        ♪
                       </Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>

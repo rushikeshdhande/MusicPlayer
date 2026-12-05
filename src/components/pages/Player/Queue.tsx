@@ -48,12 +48,12 @@ export default function QueueScreen() {
     <SafeAreaView style={styles.root}>
       {/* Header */}
       <View style={styles.header}>
-       <TouchableOpacity
-  onPress={() => safeGoBack(nav)}
-  style={styles.iconBtn}
->
-  <BackIcon color="#fff" />
-</TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => safeGoBack(nav)}
+          style={styles.iconBtn}
+        >
+          <BackIcon color="#fff" />
+        </TouchableOpacity>
         <Text style={styles.title}>Queue</Text>
         <TouchableOpacity onPress={clearQueue} style={styles.iconBtn}>
           <TrashIcon color="#fff" />

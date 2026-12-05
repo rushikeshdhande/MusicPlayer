@@ -53,6 +53,7 @@ import {
   readAndCacheTags,
   setCachedArtwork,
 } from "../core/services/audioTags/tagService";
+import { readGenreYear } from "../core/services/audioTags/readGenreYear";
 
 // -- Share helpers -------------------------------------------
 import { shareAlbum, shareSong } from "../core/utils/shareUrl";
@@ -70,9 +71,6 @@ const DIGITAL_MASTER_ICON = require("../../assets/icons/digitalmaster.png");
 const MORE_ICON = require("../../assets/apple/moreicon.png");
 const BACK_ICON = require("../../assets/icons/backicon.png");
 const CREATE_PLAYLIST_ICON = require("../../assets/icons/createplaylisticona.png");
-
-const DEFAULT_GENRE = "Bollywood";
-const DEFAULT_YEAR = "2026";
 
 const PINNED_FILE = (FileSystem.documentDirectory ?? "") + "pinned_songs.json";
 const STORAGE_PLAYLISTS = "@library_playlists";
@@ -95,7 +93,8 @@ const POPUP_WIDTH = 160;
 const HAIRLINE = StyleSheet.hairlineWidth;
 
 // -- Song row sizing -----------------------------------------
-const ROW_HEIGHT = 45;
+const ROW_HEIGHT = 45; // title only
+const ROW_HEIGHT_ARTIST = 57; // title + artist
 const SEP_LEFT = 45;
 
 const ShareSvg = ({
@@ -499,7 +498,20 @@ export default function AlbumDetailsScreen() {
     outputRange: [0, 1],
     extrapolate: "clamp",
   });
+// Image moves up slower than the list (parallax)
+const heroTranslateY = scrollY.interpolate({
+  inputRange: [0, 300],
+  outputRange: [0, 150], // 0.5x of scroll, so the image moves at half speed
+  extrapolateLeft: "clamp",
+  extrapolateRight: "extend",
+});
 
+// Blur fades in 0 -> 20px while scrolling up, and back out when scrolling down
+const heroBlurOpacity = scrollY.interpolate({
+  inputRange: [0, HEADER_SCROLL_DISTANCE],
+  outputRange: [0, 1],
+  extrapolate: "clamp",
+});
   const onScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
@@ -747,6 +759,30 @@ export default function AlbumDetailsScreen() {
       cancelled = true;
     };
   }, [albumSongs]);
+  // Online songs: read their file tags in the background for genre / year
+  const remoteTagTried = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const pending = albumSongs
+      .filter(
+        (s: any) =>
+          isRemoteUri(s) &&
+          !hasCachedTags(s.id) &&
+          !remoteTagTried.current.has(String(s.id)),
+      )
+      .slice(0, 3);
+    if (pending.length === 0 || remoteTagTried.current.size >= 3) return;
+    pending.forEach((s: any) => remoteTagTried.current.add(String(s.id)));
+
+    (async () => {
+      for (const s of pending as any[]) {
+        try {
+          await readAndCacheTags(s.id, s.uri);
+        } catch {}
+      }
+      if (mounted.current) setTagVersion((v) => v + 1);
+    })();
+  }, [albumSongs]);
+
   useEffect(() => {
     if (tagsLoaded) return;
     const t = setTimeout(() => {
@@ -901,34 +937,77 @@ export default function AlbumDetailsScreen() {
     [theme, screenBg],
   );
 
+  // Local songs: read genre / year from inside the files
+  const [fileMeta, setFileMeta] = useState({ genre: "", year: "" });
+  const localFiles = albumSongs
+    .filter(isLocalSong)
+    .slice(0, 5)
+    .map((s: any) => String(s.uri ?? s.path))
+    .join("\n");
+
+  useEffect(() => {
+    setFileMeta({ genre: "", year: "" });
+    if (!localFiles) return;
+    let cancelled = false;
+    (async () => {
+      let genre = "";
+      let year = "";
+      for (const uri of localFiles.split("\n")) {
+        const found = await readGenreYear(uri);
+        if (cancelled) return;
+        genre = genre || found.genre;
+        year = year || found.year;
+        if (genre && year) break;
+      }
+      setFileMeta({ genre, year });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [localFiles]);
+
+  // Real values only: catalog first, then song tags. Empty if unknown.
   const albumGenre = useMemo(() => {
-    if (catalogAlbum?.genre && String(catalogAlbum.genre).trim()) {
-      return cleanName(catalogAlbum.genre, DEFAULT_GENRE);
-    }
+    const fromCatalog = String((catalogAlbum as any)?.genre ?? "").trim();
+    if (fromCatalog) return fromCatalog;
     for (const s of albumSongs as any[]) {
       const tags: any = getCachedTags(s.id);
       const raw = tags?.genre ?? s.genre;
-      const g = Array.isArray(raw) ? raw[0] : raw;
-      const c = cleanName(g, "");
-      if (c) return c;
+      const g = String((Array.isArray(raw) ? raw[0] : raw) ?? "").trim();
+      // skip bare ID3 genre numbers such as "(13)"
+      if (g && !/^\(?\d+\)?$/.test(g)) return g;
     }
-    return DEFAULT_GENRE;
-  }, [catalogAlbum, albumSongs, tagVersion, catalogVersion, catalogReady]);
+    return fileMeta.genre;
+  }, [
+    catalogAlbum,
+    albumSongs,
+    tagVersion,
+    catalogVersion,
+    catalogReady,
+    fileMeta,
+  ]);
 
   const isDigitalMaster = useMemo(() => {
     return !!catalogAlbum?.digitalMaster;
   }, [catalogAlbum, catalogVersion, catalogReady]);
 
   const albumYear = useMemo(() => {
-    if (catalogAlbum?.year) return String(catalogAlbum.year);
+    if ((catalogAlbum as any)?.year) return String((catalogAlbum as any).year);
     for (const s of albumSongs as any[]) {
       const tags: any = getCachedTags(s.id);
-      const raw = tags?.year ?? s.year;
-      const m = raw ? String(raw).match(/\d{4}/) : null;
+      const raw = tags?.year ?? tags?.date ?? s.year;
+      const m = raw ? String(raw).match(/(19|20)\d{2}/) : null;
       if (m) return m[0];
     }
-    return DEFAULT_YEAR;
-  }, [catalogAlbum, albumSongs, tagVersion, catalogVersion, catalogReady]);
+    return fileMeta.year;
+  }, [
+    catalogAlbum,
+    albumSongs,
+    tagVersion,
+    catalogVersion,
+    catalogReady,
+    fileMeta,
+  ]);
 
   const albumArtist = useMemo(() => {
     if (catalogAlbum?.artist?.trim()) {
@@ -1278,14 +1357,13 @@ export default function AlbumDetailsScreen() {
     const isFav = !!favorites[item.id];
     const isCurrent = String(currentTrack?.id) === String(item.id);
     const isSharedSelected = selectedSongIndex === index;
+    const artist = displayArtist(item);
 
     return (
       <TouchableOpacity
         style={[
           styles.songRow,
-          {
-            height: albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12,
-          },
+          { height: artist ? ROW_HEIGHT_ARTIST : ROW_HEIGHT },
         ]}
         activeOpacity={0.7}
         onPress={() => playFrom(index)}
@@ -1330,12 +1408,12 @@ export default function AlbumDetailsScreen() {
             {displayTitle(item)}
           </Text>
 
-          {displayArtist(item) ? (
+          {artist ? (
             <Text
               numberOfLines={1}
               style={[styles.songArtist, { color: subTextColor }]}
             >
-              {displayArtist(item)}
+              {artist}
             </Text>
           ) : null}
         </View>
@@ -1521,12 +1599,6 @@ export default function AlbumDetailsScreen() {
           updateCellsBatchingPeriod={40}
           windowSize={7}
           removeClippedSubviews={Platform.OS === "android"}
-          getItemLayout={(data, index) => ({
-            length: albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12,
-            offset:
-              index * (albumSongs.length === 1 ? ROW_HEIGHT : ROW_HEIGHT + 12),
-            index,
-          })}
           style={{ opacity: showLoading ? 0 : 1 }}
           pointerEvents={showLoading ? "none" : "auto"}
           contentContainerStyle={{
@@ -1626,10 +1698,10 @@ export default function AlbumDetailsScreen() {
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {albumGenre}
-                  {" \u2022 "}
-                  {albumYear}
-                  {" \u2022 "}
+                  {[albumGenre, albumYear]
+                    .filter(Boolean)
+                    .map((v) => `${v} \u2022 `)
+                    .join("")}
                 </Text>
                 <Image
                   source={LOSSLESS_ICON}
@@ -1661,13 +1733,20 @@ export default function AlbumDetailsScreen() {
                   </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
+                {/* Download icon: display only, no action */}
+                <View
                   style={[styles.circleBtn, { backgroundColor: circleBg }]}
-                  activeOpacity={0.7}
-                  onPress={() => setMenuVisible(true)}
                 >
-                  <Text style={[styles.plusText, { color: textColor }]}>+</Text>
-                </TouchableOpacity>
+                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M12 4v16M6 14l6 6 6-6"
+                      stroke={textColor}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                </View>
               </View>
 
               <View style={[styles.divider, { backgroundColor: lineColor }]} />
@@ -2082,12 +2161,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   playText: { fontSize: 16, fontWeight: "700", fontFamily: "Roboto-Bold" },
-  plusText: {
-    fontSize: 28,
-    fontWeight: "300",
-    lineHeight: 30,
-    fontFamily: FONT,
-  },
   divider: {
     height: 1,
     marginHorizontal: 16,
@@ -2111,9 +2184,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: 2,
-
-    transform: [{ translateY: -4 }],
-
     marginLeft: -8,
   },
   playingDot: {
@@ -2145,7 +2215,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontFamily: FONT,
     includeFontPadding: false,
-    transform: [{ translateY: -4 }],
   },
 
   songInfo: {
@@ -2154,7 +2223,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 0,
     marginLeft: 18,
-    transform: [{ translateY: -4 }],
   },
   songTitle: {
     fontSize: 16,
@@ -2163,11 +2231,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     lineHeight: 20,
     includeFontPadding: false,
-    marginBottom: 3,
   },
   songArtist: {
     fontSize: 13,
-    marginTop: 5,
+    marginTop: 3,
     fontFamily: FONT,
     flexShrink: 1,
     lineHeight: 16,
@@ -2178,7 +2245,6 @@ const styles = StyleSheet.create({
     height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    transform: [{ translateY: -3 }],
   },
 
   dots: { width: 17, height: 17 },
@@ -2307,9 +2373,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    height: 48,
-    transform: [{ translateY: -3 }],
-    top: -4,
+    top: 0,
+    bottom: 0,
     backgroundColor: "rgba(255, 255, 255, 0.19)",
   },
   noPlaylists: {

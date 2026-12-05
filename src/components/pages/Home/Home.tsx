@@ -19,6 +19,7 @@ import {
   AppState,
   RefreshControl,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation, useIsFocused } from "@react-navigation/native";
 import Svg, {
   Path,
@@ -133,6 +134,7 @@ const resolveDisplayArtist = (
 
 const MAX_SONGS = 10;
 const MAX_RECENT_PLAYED = 10;
+const STORAGE_LAST_RADIO = "@home_last_radio";
 const TOP_CARD_W = 220;
 const SONG_CARD = 135;
 const VIDEO_CARD_W = SONG_CARD;
@@ -832,6 +834,28 @@ export default function HomeScreen() {
   // 👈 Radio State
   const radioStation = useRadioStore((s) => s.station);
 
+  // Remember the last station, even after a song replaces the radio
+  const [lastRadio, setLastRadio] = useState<any>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_LAST_RADIO)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        setLastRadio((current: any) => current ?? saved);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!radioStation) return;
+    setLastRadio(radioStation);
+    AsyncStorage.setItem(
+      STORAGE_LAST_RADIO,
+      JSON.stringify(radioStation),
+    ).catch(() => {});
+  }, [radioStation]);
+
   const favorites: Record<string, boolean> = useMediaStore(
     (s: any) => s.favoritesSong ?? EMPTY_FAV,
   );
@@ -1104,10 +1128,9 @@ const allSongById = useMemo(() => {
   const recentlyPlayed = useMemo(() => {
     const out: any[] = [];
     
-    // 1. If radio is active, show it first in recently played
-    if (radioStation) {
-      out.push({ kind: "radio", key: "radio-1", data: radioStation });
-    }
+    // 1. Active radio, or the last one played (keeps a slot reserved for it)
+    const station = radioStation ?? lastRadio;
+    const limit = station ? MAX_RECENT_PLAYED - 1 : MAX_RECENT_PLAYED;
 
     // 2. Map the rest of the songs and videos
     for (const it of recentItems) {
@@ -1120,10 +1143,16 @@ const allSongById = useMemo(() => {
         const video = VIDEO_BY_ID[it.id];
         if (video) out.push({ kind: "video", key: "v-" + it.id, data: video });
       }
-      if (out.length >= MAX_RECENT_PLAYED) break;
+      if (out.length >= limit) break;
+    }
+
+    // 3. Radio goes first while active, otherwise right after the latest item
+    if (station) {
+      const at = radioStation ? 0 : Math.min(1, out.length);
+      out.splice(at, 0, { kind: "radio", key: "radio-1", data: station });
     }
     return out;
-}, [recentItems, allSongById, radioStation]);
+}, [recentItems, allSongById, radioStation, lastRadio]);
 
   const playFrom = async (list: any[], song: any) => {
     const index = list.findIndex((s: any) => s.id === song.id);

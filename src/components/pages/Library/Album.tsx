@@ -608,9 +608,9 @@ export default function AlbumScreen() {
 
   const BG_COLOR = theme.background;
   const SURFACE_COLOR = theme.surface;
-  const BORDER_COLOR = theme.border;
   const ACCENT = theme.iconsColour;
   const isDark = theme.mode === "dark";
+  const CONTROL_BG = isDark ? "#1c1c1e" : SURFACE_COLOR;
 
   const { width: winW } = useWindowDimensions();
   const CARD_W = (winW - H_PAD * 2 - GAP) / 2;
@@ -954,7 +954,7 @@ export default function AlbumScreen() {
       <View style={styles.headerSection}>
         <View style={styles.actionRow}>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: SURFACE_COLOR }]}
+            style={[styles.actionBtn, { backgroundColor: CONTROL_BG }]}
             activeOpacity={0.75}
             onPress={() => playAll(false)}
           >
@@ -963,7 +963,7 @@ export default function AlbumScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: SURFACE_COLOR }]}
+            style={[styles.actionBtn, { backgroundColor: CONTROL_BG }]}
             activeOpacity={0.75}
             onPress={() => playAll(true)}
           >
@@ -971,11 +971,9 @@ export default function AlbumScreen() {
             <Text style={[styles.actionLabel, { color: ACCENT }]}>Shuffle</Text>
           </TouchableOpacity>
         </View>
-
-        <View style={[styles.listDivider, { backgroundColor: BORDER_COLOR }]} />
       </View>
     ),
-    [SURFACE_COLOR, BORDER_COLOR, ACCENT, playAll],
+    [CONTROL_BG, ACCENT, playAll],
   );
 
   const showLoading =
@@ -1089,7 +1087,7 @@ const styles = StyleSheet.create({
   rowSeparator: { height: 18 },
   headerSection: { paddingHorizontal: 12, paddingTop: 0 },
   // Same gap as Albums title → search input.
-  actionRow: { flexDirection: "row", marginTop: SECTION_GAP },
+  actionRow: { flexDirection: "row", marginTop: SECTION_GAP, marginBottom: 16 },
   actionBtn: {
     flex: 1,
     height: ACTION_HEIGHT,
@@ -1104,12 +1102,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "600",
     fontFamily: FONT,
-  },
-  listDivider: {
-    height: StyleSheet.hairlineWidth * 2,
-    opacity: 0.9,
-    marginTop: 16,
-    marginBottom: 12,
   },
   albumCard: { alignItems: "flex-start" },
   albumArtWrap: {
