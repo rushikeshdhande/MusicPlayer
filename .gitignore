@@ -1,8 +1,9 @@
 
 # Dependencies
 node_modules/
-
+android
 # Expo
+dist
 .expo/
 .expo-shared/
 dist/
