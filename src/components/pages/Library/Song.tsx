@@ -1,4 +1,4 @@
-import React, {
+﻿import React, {
   useCallback,
   useEffect,
   useMemo,
@@ -29,21 +29,21 @@ import { useNavigation } from "@react-navigation/native";
 import Svg, { Path } from "react-native-svg";
 import TrackPlayer from "@rntp/player";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useTheme } from "../core/hooks/useTheme";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { useMediaScanner } from "../core/hooks/useMediaScanner";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { showToast } from "../core/utils/toast";
-import type { Song } from "../core/types";
-import { PlayIcon, ShuffleIcon, PinSongIcon } from "../icons/Icons";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { useMediaScanner } from "../../../core/hooks/useMediaScanner";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { showToast } from "../../../core/utils/toast";
+import type { Song } from "../../../core/types";
+import { PlayIcon, ShuffleIcon, PinSongIcon } from "../../../icons/Icons";
 
-// Ã¢Å“â€¦ Shared header (top bar + title + search)
+// ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Shared header (top bar + title + search)
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
-// Ã¢Å“â€¦ Shared centered loader
-import { ScreenLoader } from "./Loader";
+// ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ Shared centered loader
+import { ScreenLoader } from "../../Loader";
 import {
   setupDeleteNotificationChannel,
   registerDeleteNotificationEvents,
@@ -52,7 +52,7 @@ import {
   showDeleteFailed,
   dismissDeleteNotification,
   isDeleteCancelled,
-} from "../core/services/notifications/deleteNotificationService";
+} from "../../../core/services/notifications/deleteNotificationService";
 
 const SERIF = Platform.select({
   ios: "Georgia",
@@ -67,10 +67,10 @@ const MAX_LOADER_MS = 6000;
 
 const PINNED_FILE = (FileSystem.documentDirectory ?? "") + "pinned_songs.json";
 
-// left icon  Ã¢â€ â€™ Filter by
-const LIST_ICON = require("../../assets/images/list.png");
-// right icon Ã¢â€ â€™ Sort by (3-dot).
-const MORE_ICON = require("../../assets/apple/moreicon.png");
+// left icon  ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Filter by
+const LIST_ICON = require("../../../../assets/images/list.png");
+// right icon ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Sort by (3-dot).
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
 
 const FONT = "sans-serif";
 const ACTION_BG = "#1c1c1e";
@@ -78,13 +78,13 @@ const ACTION_RADIUS = 26;
 const ACTION_HEIGHT = 52;
 const ACTION_TOP_GAP = 5;
 
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
 
 const ART_RADIUS = 6;
 const ART_BORDER_WIDTH = 0.5;
 const ART_BORDER_COLOR = "rgba(255,255,255,0.3)";
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Swipe gesture config Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Swipe gesture config ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 const SWIPE_TRIGGER = 90;
 const SWIPE_MAX = 140;
 const SWIPE_QUEUE_BG = "#FF9F0A";
@@ -171,7 +171,7 @@ const SITE_WORDS_RE = SITE_WORDS.map((w) =>
 ).join("|");
 const TLDS =
   "com|net|org|in|co|se|pk|info|me|cc|ws|xyz|club|site|live|fm|mobi|io|app|top|online|tv|biz|us|uk";
-const SEP = "[\\s_\\-Ã¢â‚¬â€œÃ¢â‚¬â€|:@~Ã¢â‚¬Â¢Ã‚Â·]";
+const SEP = "[\\s_\\-ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â|:@~ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢Ãƒâ€šÃ‚Â·]";
 
 const RE_BRACKET_SITE = new RegExp(
   `[\\(\\[\\{<][^\\)\\]\\}>]*(?:${SITE_WORDS_RE}|\\.(?:${TLDS})\\b)[^\\)\\]\\}>]*[\\)\\]\\}>]`,
@@ -420,9 +420,9 @@ const PinIcon = ({
 
 const ICON_QUEUE =
   "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z";
-const ICON_NEXT = require("../../assets/images/Playnext.png");
-const ICON_HEART = require("../../assets/images/favourite.png");
-const ICON_HEART_OUTLINE = require("../../assets/icons/star-icon.png");
+const ICON_NEXT = require("../../../../assets/images/Playnext.png");
+const ICON_HEART = require("../../../../assets/images/favourite.png");
+const ICON_HEART_OUTLINE = require("../../../../assets/icons/star-icon.png");
 const ICON_DELETE =
   "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z";
 const ICON_CHECK = "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
@@ -1119,7 +1119,7 @@ export default function SongsScreen() {
       const index = playable.findIndex((item) => item.id === song.id);
 
       if (index < 0) {
-        showToast("Song unavailable Ã¢â‚¬â€ please scan again");
+        showToast("Song unavailable ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â please scan again");
         return;
       }
 
@@ -1155,7 +1155,7 @@ export default function SongsScreen() {
     [filteredSongs, loadAndPlay, actionBusy],
   );
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬ DELETE LOGIC WITH NOTIFICATION SETTING Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+  // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ DELETE LOGIC WITH NOTIFICATION SETTING ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
   const performDelete = useCallback(
     async (song: Song) => {
       setActionBusy(true);
@@ -1246,7 +1246,7 @@ export default function SongsScreen() {
               reason: msg,
             });
           }
-          showToast("Delete failed Ã¢â‚¬â€ try again");
+          showToast("Delete failed ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â try again");
           return;
         }
 
@@ -1351,7 +1351,7 @@ export default function SongsScreen() {
             arr.forEach((id: any) => {
               map[String(id)] = true;
             });
-            // Merge, don't replace Ã¢â‚¬â€ so pins tapped while loading are kept
+            // Merge, don't replace ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â so pins tapped while loading are kept
             setPinnedIds((prev) => ({ ...map, ...prev }));
           }
         }
@@ -1627,7 +1627,7 @@ export default function SongsScreen() {
             )}
 
             {isFav && (
-              <Text style={[styles.listFavStar, { color: ACCENT }]}>Ã¢Ëœâ€¦</Text>
+              <Text style={[styles.listFavStar, { color: ACCENT }]}>ÃƒÂ¢Ã‹Å“Ã¢â‚¬Â¦</Text>
             )}
 
             <TouchableOpacity

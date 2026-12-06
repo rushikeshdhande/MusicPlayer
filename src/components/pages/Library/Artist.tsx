@@ -1,4 +1,4 @@
-// src/screens/ArtistsScreen.tsx
+﻿// src/screens/ArtistsScreen.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -14,18 +14,18 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import Svg, { Path } from "react-native-svg";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { useTheme } from "../core/hooks/useTheme";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { useArtistStore } from "../core/stores/artistStore";
-import { useId3Tags } from "../core/hooks/useId3Tags";
-import { resolveArtistName, UNKNOWN_ARTIST } from "../core/utils/cleanArtistName";
-import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { useArtistStore } from "../../../core/stores/artistStore";
+import { useId3Tags } from "../../../core/hooks/useId3Tags";
+import { resolveArtistName, UNKNOWN_ARTIST } from "../../../core/utils/cleanArtistName";
+import { REMOTE_ALBUMS } from "../../../core/services/api/remoteAlbums";
 
-// ✅ shared header (top bar + title + search)
+// âœ… shared header (top bar + title + search)
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
-const LIST_ICON = require("../../assets/images/list.png");
+const LIST_ICON = require("../../../../assets/images/list.png");
 const FONT = "sans-serif";
 
 const StarFillIcon = ({
@@ -83,7 +83,7 @@ const { artworkMap } = useArtworkCache(songs);
   const [filterMode, setFilterMode] = useState<"all" | "favourites">("all");
   const [menuVisible, setMenuVisible] = useState(false);
 
-  // ── Bottom Sheet Animation Values ──
+  // â”€â”€ Bottom Sheet Animation Values â”€â”€
   const translateYAnim = useRef(new Animated.Value(300)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -134,7 +134,7 @@ const { artworkMap } = useArtworkCache(songs);
     ]).start(() => setMenuVisible(false));
   };
 
-  // ── Merge local songs and remote albums into artist groups ──
+  // â”€â”€ Merge local songs and remote albums into artist groups â”€â”€
   const artistGroups = useMemo<ArtistGroup[]>(() => {
     const map = new Map<string, ArtistGroup>();
 
@@ -364,7 +364,7 @@ REMOTE_ALBUMS.forEach((album) => {
                       { color: theme.iconsColour },
                     ]}
                   >
-                    ✓
+                    âœ“
                   </Text>
                 )}
               </View>
@@ -398,7 +398,7 @@ REMOTE_ALBUMS.forEach((album) => {
                       { color: theme.iconsColour },
                     ]}
                   >
-                    ✓
+                    âœ“
                   </Text>
                 )}
               </View>
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
   },
 
-  // ── Bottom Sheet Popup Styles ──
+  // â”€â”€ Bottom Sheet Popup Styles â”€â”€
   modalRoot: {
     flex: 1,
     justifyContent: "flex-end",

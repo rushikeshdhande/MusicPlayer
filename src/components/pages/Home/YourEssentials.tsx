@@ -1,4 +1,4 @@
-// src/components/playlist/YourEssentials.tsx
+﻿// src/components/playlist/YourEssentials.tsx
 import React, { useRef } from "react";
 import {
   View,
@@ -10,11 +10,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import Header from "./Header";
-import { useTheme } from "../core/hooks/useTheme";
-import { useUserStore } from "../core/stores/userStore";
+import Header from "../../Header";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useUserStore } from "../../../core/stores/userStore";
 
-const HERO_IMG = require("../../assets/TopPicsForYouCardImg/detailsscreenyouressentials.png");
+const HERO_IMG = require("../../../../assets/TopPicsForYouCardImg/detailsscreenyouressentials.png");
 
 const FONT = "serif";
 
@@ -49,7 +49,7 @@ export default function YourEssentialsScreen() {
 
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  // ✅ Smaller image size (55% of screen width instead of 75%)
+  // âœ… Smaller image size (55% of screen width instead of 75%)
   const imgSize = Math.round(winW * 0.69);
 
   return (
@@ -78,7 +78,7 @@ export default function YourEssentialsScreen() {
           fadeDuration={0}
         />
 
-        {/* ✅ Title & Subtitle underneath the image */}
+        {/* âœ… Title & Subtitle underneath the image */}
         <View style={styles.textContainer}>
           <Text style={styles.title}>Your Essentials</Text>
           <Text style={styles.subtitle}>
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#ffffff",
-    fontSize: 18,        // ✅ reduced from 24
+    fontSize: 18,        // âœ… reduced from 24
     fontWeight: "500",
     fontFamily: FONT,
     letterSpacing: -0.3,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
   color: "#ffffff",
-    fontSize: 18,        // ✅ reduced from 24
+    fontSize: 18,        // âœ… reduced from 24
     fontWeight: "500",
     fontFamily: FONT,
   },

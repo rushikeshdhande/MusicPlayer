@@ -1,0 +1,4 @@
+{
+  "entry": ["index.js", "App.tsx", "plugins/*.js", "scripts/*.{js,tsx}", "metro.config.js", "babel.config.js", "tailwind.config.js"],
+  "project": ["src/**/*.{ts,tsx}"]
+}

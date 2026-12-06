@@ -8,23 +8,14 @@ export const CUSTOM_ACTION = {
   Shuffle: "toggle-shuffle",
 } as const;
 
+/** Sent by the patched native player when Star / Shuffle is pressed. */
+export const CUSTOM_ACTION_EVENT = "event.custom-action";
+
 export type CustomAction = {
   action: string;
   title: string;
   icon: string; // Android drawable name
 };
-
-const PC: Record<string, any> = (PlayerCommand as any) ?? {};
-
-/** Find a command by exact names first, then by regex on the key. */
-function findCommand(names: string[], pattern?: RegExp): any {
-  for (const n of names) if (PC[n] !== undefined) return PC[n];
-  if (pattern) {
-    const key = Object.keys(PC).find((k) => pattern.test(k));
-    if (key) return PC[key];
-  }
-  return undefined;
-}
 
 export function buildCustomActions(
   isFavourite: boolean,
@@ -44,50 +35,44 @@ export function buildCustomActions(
   ];
 }
 
-function readState() {
-  const { currentTrack, shuffle } = usePlayerStore.getState();
-  const { favoritesSong } = useMediaStore.getState();
-  const isFav = currentTrack ? !!favoritesSong[String(currentTrack.id)] : false;
-  return { isFav, shuffle };
+/**
+ * ID of the song the native player is on. The JS store can lag behind
+ * while the screen is locked, so the native value wins.
+ */
+export function getActiveSongId(): string | undefined {
+  try {
+    const id = TrackPlayer.getActiveMediaItem()?.mediaId;
+    if (id != null) return String(id);
+  } catch {}
+  const track = usePlayerStore.getState().currentTrack;
+  return track ? String(track.id) : undefined;
 }
-
-let loggedKeys = false;
 
 /**
  * THE ONLY place that sets notification / lock-screen commands.
  * Safe to call repeatedly.
  */
 export async function applyNotificationCommands(): Promise<void> {
-  const TP: any = TrackPlayer;
-  if (typeof TP.setCommands !== "function") {
-    console.log("[RNTP] setCommands is NOT available");
-    return;
-  }
+  const { shuffle } = usePlayerStore.getState();
+  const { favoritesSong } = useMediaStore.getState();
+  const id = getActiveSongId();
+  const isFav = id ? !!favoritesSong[id] : false;
 
-  if (!loggedKeys) {
-    loggedKeys = true;
-    console.log("[RNTP] PlayerCommand keys:", Object.keys(PC).join(", "));
-  }
-
-  const { isFav, shuffle } = readState();
-
-  // Basic buttons only. No system shuffle command, so shuffle is
-  // always sent as a custom button (star + shuffle after next).
-  const capabilities = [
-    findCommand(["PlayPause"], /play/i),
-    findCommand(["Next", "SkipToNext"], /next/i),
-    findCommand(["Previous", "SkipToPrevious"], /prev/i),
-    findCommand(["Seek", "SeekTo"], /seek/i),
-  ].filter((c) => c !== undefined);
-
-  const customActions = buildCustomActions(isFav, shuffle);
+  const commands = {
+    capabilities: [
+      PlayerCommand.PlayPause,
+      PlayerCommand.Next,
+      PlayerCommand.Previous,
+      PlayerCommand.Seek,
+    ],
+    // Added by patches/@rntp+player+5.13.0.patch
+    customActions: buildCustomActions(isFav, shuffle),
+  };
 
   try {
-    await TP.setCommands({ capabilities, customActions });
-    console.log("[RNTP] setCommands OK", JSON.stringify(customActions));
+    TrackPlayer.setCommands(commands);
   } catch (err: any) {
-    // No silent fallback. Show the real error so we can see what failed.
-    console.log("[RNTP] setCommands FAILED:", err?.message ?? err);
+    console.warn("[RNTP] setCommands failed:", err?.message ?? err);
   }
 }
 

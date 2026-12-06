@@ -7,7 +7,8 @@ node_modules/
 .expo-shared/
 dist/
 web-build/
-
+_backup/
+.env.local
 # Build outputs
 android/.gradle/
 android/build/

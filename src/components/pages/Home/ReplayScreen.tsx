@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useRef } from "react";
+﻿import React, { useMemo, useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -16,20 +16,20 @@ import { useNavigation } from "@react-navigation/native";
 import Svg, { Path, Defs, RadialGradient, Stop, Rect, Circle, Line } from "react-native-svg";
 
 // Stores & Hooks
-import { usePlayHistoryStore } from "../core/stores/playHistoryStore";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { usePlayHistoryStore } from "../../../core/stores/playHistoryStore";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
 
 import {
   getCachedTags,
   getCachedArtwork,
   readAndCacheTags,
   hasCachedTags,
-} from "../core/services/audioTags/tagService";
+} from "../../../core/services/audioTags/tagService";
 
 const FONT = "sans-serif";
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -40,7 +40,7 @@ const FULL_MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-// ── TOP SONGS GRID CONFIG ──
+// â”€â”€ TOP SONGS GRID CONFIG â”€â”€
 const TOP_SONGS_LIMIT = 20;     // total songs shown (20 = 5 columns x 4 rows)
 const ROWS_PER_COLUMN = 4;      // songs per column
 const SIDE_PAD = 20;            // left padding before the first column
@@ -49,7 +49,7 @@ const NEXT_COLUMN_PEEK = 40;    // how much of the next column peeks in on the r
 const ROW_HEIGHT = 62;
 const ART_SIZE = 52;
 
-// ── BACKGROUND FADE-ON-SCROLL CONFIG ──
+// â”€â”€ BACKGROUND FADE-ON-SCROLL CONFIG â”€â”€
 const BG_FADE_DISTANCE = 320;   // scroll distance (px) until the gradient reaches its minimum opacity
 const BG_MIN_OPACITY = 0.15;    // gradient opacity after scrolling (0 = invisible, 1 = full)
 const BG_HEIGHT_RATIO = 0.55;   // gradient height as a fraction of screen height (smaller = shorter)
@@ -138,12 +138,12 @@ export default function ReplayScreen() {
     }, 200);
   }, []);
 
-  // ── TOP SONGS COLUMN SIZING ──
+  // â”€â”€ TOP SONGS COLUMN SIZING â”€â”€
   // One column = 4 songs. The next column peeks in on the right side.
   const columnWidth = screenWidth - SIDE_PAD - COLUMN_GAP - NEXT_COLUMN_PEEK;
   const snapInterval = columnWidth + COLUMN_GAP;
 
-  // ── SMOOTH ANIMATED GRADIENT BACKGROUND ──
+  // â”€â”€ SMOOTH ANIMATED GRADIENT BACKGROUND â”€â”€
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const drift = useRef(new Animated.Value(0)).current;
 
@@ -319,7 +319,7 @@ export default function ReplayScreen() {
     currentYear,
   ]);
 
-  // Split top songs into columns of 4 → [[1,2,3,4],[5,6,7,8],...]
+  // Split top songs into columns of 4 â†’ [[1,2,3,4],[5,6,7,8],...]
   const songColumns = useMemo(() => {
     const cols: any[][] = [];
     for (let i = 0; i < monthData.topSongs.length; i += ROWS_PER_COLUMN) {
@@ -359,7 +359,7 @@ export default function ReplayScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      {/* ── ANIMATED GRADIENT BACKGROUND (fades out smoothly while scrolling) ── */}
+      {/* â”€â”€ ANIMATED GRADIENT BACKGROUND (fades out smoothly while scrolling) â”€â”€ */}
       <Animated.View
         style={[
           styles.bgWrap,
@@ -389,7 +389,7 @@ export default function ReplayScreen() {
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: 100 }}
       >
-        {/* ── HEADER (not sticky — scrolls away with the content) ── */}
+        {/* â”€â”€ HEADER (not sticky â€” scrolls away with the content) â”€â”€ */}
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           <TouchableOpacity style={styles.iconBtn} onPress={() => nav.goBack()}>
             <BackIcon color="#fff" />
@@ -408,7 +408,7 @@ export default function ReplayScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── MONTH SELECTOR ── */}
+        {/* â”€â”€ MONTH SELECTOR â”€â”€ */}
         <ScrollView
           ref={monthScrollRef}
           horizontal
@@ -434,7 +434,7 @@ export default function ReplayScreen() {
           })}
         </ScrollView>
 
-        {/* ── DATA OR EMPTY STATE ── */}
+        {/* â”€â”€ DATA OR EMPTY STATE â”€â”€ */}
         {monthData.totalMinutes === 0 || monthData.topSongs.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Text style={styles.emptyText}>
@@ -455,7 +455,7 @@ export default function ReplayScreen() {
               </Text>
             </Text>
 
-            {/* ── YOUR TOP SONGS ── */}
+            {/* â”€â”€ YOUR TOP SONGS â”€â”€ */}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Your Top Songs</Text>
               <ChevronRight color="rgba(255,255,255,0.55)" />
@@ -486,7 +486,7 @@ export default function ReplayScreen() {
                         ? { uri: song.safeArt }
                         : song.safeArt;
 
-                    const playsLabel = ` • ${song.plays} ${
+                    const playsLabel = ` â€¢ ${song.plays} ${
                       song.plays === 1 ? "Play" : "Plays"
                     }`;
 
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
 
-  // ── YOUR TOP SONGS ──
+  // â”€â”€ YOUR TOP SONGS â”€â”€
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 2,
   },
-  // Artist truncates (…) first; "• 16 Plays" always stays visible next to it
+  // Artist truncates (â€¦) first; "â€¢ 16 Plays" always stays visible next to it
   songArtist: {
     flexShrink: 1,
     color: "rgba(255,255,255,0.6)",

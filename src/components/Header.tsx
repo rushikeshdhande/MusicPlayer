@@ -8,6 +8,7 @@ import {
   Modal,
   Pressable,
   Animated,
+  Easing,
   Image,
   ScrollView,
 } from "react-native";
@@ -17,18 +18,20 @@ import {
 } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-
+import * as ExpoBlur from "expo-blur";
 import { useTheme } from "../core/hooks/useTheme";
 import { showToast } from "../core/utils/toast";
 import { APP_FONT_FAMILY } from "../core/utils/globalFont";
-import { GlassBG } from "./GlassCard";
-import { blurTargetRef } from "../core/navigation/blurTarget";
 import { MenuIcon, PinSongIcon } from "../icons/Icons";
 
 const DEFAULT_FONT = APP_FONT_FAMILY;
 const PLUS_ICON = require("../../assets/icons/createplaylisticona.png");
 
-const POPUP_WIDTH = 160;
+const POPUP_WIDTH = 110; // Settings / Account only
+const POPUP_WIDTH_WIDE = 165; // when Edit Pins / Edit Categories are shown
+
+const OPEN_MS = 160;
+const CLOSE_MS = 120;
 
 const DEFAULT_COLORS = {
   background: "#000000",
@@ -40,21 +43,6 @@ const DEFAULT_COLORS = {
   popupColour: "#1c1c1e",
   isDark: true,
 };
-
-const ShareIcon = ({
-  size = 22,
-  color = "#ffffff",
-}: {
-  size?: number;
-  color?: string;
-}) => (
-  <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-    <Path
-      fill={color}
-      d="M8.007 10.42c-.338 0-.617-.293-.617-.643V2.752l.046-1.041-.41.517-.922 1.04a.549.549 0 01-.418.189.542.542 0 01-.55-.559c0-.174.06-.3.172-.419L7.536.223C7.695.056 7.848 0 8.006 0c.166 0 .312.056.471.223l2.228 2.256a.575.575 0 01.179.42.547.547 0 01-.557.558.559.559 0 01-.418-.189l-.921-1.04-.411-.51.053 1.034v7.025c0 .35-.279.643-.623.643zM4.18 16C2.75 16 2 15.218 2 13.723V6.858c0-1.501.75-2.277 2.181-2.277h1.81v1.39H4.267c-.61 0-.948.335-.948 1.006v6.62c0 .671.338 1.006.948 1.006h7.466c.603 0 .948-.335.948-1.005V6.977c0-.67-.345-1.006-.948-1.006h-1.704v-1.39h1.79c1.438 0 2.181.783 2.181 2.277v6.865C14 15.218 13.257 16 11.819 16H4.18z"
-    />
-  </Svg>
-);
 
 const MoreIcon = ({
   size = 22,
@@ -190,35 +178,39 @@ export default function Header({
   });
 
   const [showMenu, setShowMenu] = useState(false);
-  const dropdownScale = useRef(new Animated.Value(0.85)).current;
+  const dropdownScale = useRef(new Animated.Value(0.92)).current;
   const dropdownOpacity = useRef(new Animated.Value(0)).current;
   const menuClosing = useRef(false);
 
   const hasEditPins = typeof onEditPins === "function" && hasPins;
   const hasEditCategories = typeof onEditCategories === "function";
   const hasOptionsSection = (hasEditPins || hasEditCategories) && !isEditing;
+  const popupWidth = hasOptionsSection ? POPUP_WIDTH_WIDE : POPUP_WIDTH;
 
-  // 👈 LIQUID ANIMATION (SPRING)
-  useEffect(() => {
-    if (!showMenu) return;
+  const openMenu = useCallback(() => {
     menuClosing.current = false;
-    dropdownScale.setValue(0.85); // Start smaller for a stretch effect
+    dropdownScale.setValue(0.92);
     dropdownOpacity.setValue(0);
-    
+    setShowMenu(true);
+  }, [dropdownScale, dropdownOpacity]);
+
+  // Runs once the Modal is on screen. Timing only, so there is no bounce.
+  const playOpenAnimation = useCallback(() => {
     Animated.parallel([
-      Animated.spring(dropdownScale, {
+      Animated.timing(dropdownScale, {
         toValue: 1,
-        friction: 5, // Lower friction = more bounce
-        tension: 60, // Lower tension = slower stretch
+        duration: OPEN_MS,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(dropdownOpacity, {
         toValue: 1,
-        duration: 200,
+        duration: OPEN_MS,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
-  }, [showMenu, dropdownScale, dropdownOpacity]);
+  }, [dropdownScale, dropdownOpacity]);
 
   const closeMenu = useCallback(
     (after?: () => void) => {
@@ -226,13 +218,15 @@ export default function Header({
       menuClosing.current = true;
       Animated.parallel([
         Animated.timing(dropdownScale, {
-          toValue: 0.9,
-          duration: 150,
+          toValue: 0.92,
+          duration: CLOSE_MS,
+          easing: Easing.in(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(dropdownOpacity, {
           toValue: 0,
-          duration: 150,
+          duration: CLOSE_MS,
+          easing: Easing.in(Easing.quad),
           useNativeDriver: true,
         }),
       ]).start(() => {
@@ -274,7 +268,21 @@ export default function Header({
     [closeMenu, navigateTo],
   );
 
-  const dropdownBorder = COLORS.border;
+  const dropdownBorder = isDark
+    ? "rgba(255,255,255,0.25)"
+    : "rgba(0,0,0,0.18)";
+
+  const iconBorder = isDark
+    ? "rgba(255,255,255,0.25)"
+    : "rgba(0,0,0,0.15)";
+
+
+  const iconBgColor = isDark
+    ? "rgba(255,255,255,0.18)"
+    : "rgba(0,0,0,0.08)";
+
+
+
   const dropdownShadow = isDark
     ? { color: "#000", opacity: 0.35, radius: 16, elevation: 0 }
     : { color: "#000", opacity: 0.12, radius: 12, elevation: 0 };
@@ -331,7 +339,7 @@ export default function Header({
               </TouchableOpacity>
             )}
             <View
-              style={[styles.divider, { backgroundColor: COLORS.border }]}
+              style={[styles.divider, { backgroundColor: iconBgColor, }]}
             />
           </>
         )}
@@ -359,31 +367,20 @@ export default function Header({
     </ScrollView>
   );
 
-  const renderPopupCard = () => {
-    const popupTint = isDark
-      ? "rgba(214, 208, 208, 0.03)"
-      : "rgba(82, 80, 80, 0)";
-
-    return (
-      <GlassBG
-        radius={12}
-        lightMode={!isDark}
-        blurTarget={blurTargetRef}
-        settings={{
-          tintOpacity: isDark ? 0.02 : 0.4,
-          frostBlur: 40, // 👈 INCREASED BLUR
-          distortionStrength: 80, // 👈 INCREASED LIQUID DISTORTION
-        }}
-        style={{ flex: 1 }}
-      >
-        <View
-          style={[StyleSheet.absoluteFill, { backgroundColor: popupTint }]}
-          pointerEvents="none"
-        />
-        {renderMenuItems(menuTextColor)}
-      </GlassBG>
-    );
-  };
+  const renderPopupCard = () => (
+    <View
+      style={{
+        flex: 1,
+        borderRadius: 12,
+        overflow: "hidden",
+        backgroundColor: isDark
+          ? "rgba(28, 28, 30, 0.98)"
+          : "rgba(250, 250, 250, 0.99)",
+      }}
+    >
+      {renderMenuItems(menuTextColor)}
+    </View>
+  );
 
   return (
     <>
@@ -440,19 +437,18 @@ export default function Header({
             ) : null}
 
             {onPlusPress ? (
-              <GlassBG
-                radius={20}
-                lightMode={!isDark}
-                blurTarget={blurTargetRef}
-                settings={{
-                  tintOpacity: isDark ? 0.05 : 0.6, // 👈 DARK REDUCED
-                  frostBlur: 40, // 👈 INCREASED BLUR
-                  distortionStrength: 80, // 👈 INCREASED LIQUID DISTORTION
-                }}
+              <View
                 style={{
                   width: 40,
                   height: 40,
                   marginLeft: 8,
+                  borderRadius: 20,
+                  overflow: "hidden",
+                  borderWidth: 1,
+                  borderColor: iconBorder,
+                  backgroundColor: isDark
+                    ? "rgba(255,255,255,0.12)"
+                    : "rgba(0,0,0,0.08)",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -476,29 +472,28 @@ export default function Header({
                     fadeDuration={0}
                   />
                 </TouchableOpacity>
-              </GlassBG>
+              </View>
             ) : null}
 
-            <GlassBG
-              radius={20}
-              lightMode={!isDark}
-              blurTarget={blurTargetRef}
-              settings={{
-                tintOpacity: isDark ? 0.08 : 0.55, // 👈 DARK REDUCED
-                frostBlur: 40, // 👈 INCREASED BLUR
-                distortionStrength: 80, // 👈 INCREASED LIQUID DISTORTION
-              }}
+            <View
               style={{
                 width: 40,
                 height: 40,
                 marginLeft: 8,
+                borderRadius: 20,
+                overflow: "hidden",
+                borderWidth: 0.8,
+                borderColor: iconBorder,
+                backgroundColor: isDark
+                  ? "rgba(255,255,255,0.12)"
+                  : "rgba(0,0,0,0.08)",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
               {iconBg}
               <TouchableOpacity
-                onPress={() => setShowMenu(true)}
+                onPress={openMenu}
                 style={{
                   width: "100%",
                   height: "100%",
@@ -510,7 +505,7 @@ export default function Header({
               >
                 <MoreIcon size={22} color={COLORS.text} />
               </TouchableOpacity>
-            </GlassBG>
+            </View>
           </View>
         </View>
       </View>
@@ -520,6 +515,7 @@ export default function Header({
         transparent
         animationType="none"
         statusBarTranslucent
+        onShow={playOpenAnimation}
         onRequestClose={() => closeMenu()}
       >
         <Pressable style={styles.dropdownBackdrop} onPress={() => closeMenu()}>
@@ -527,9 +523,9 @@ export default function Header({
             style={[
               styles.dropdownCard,
               {
-                top: insets.top + 65,   // 👈 Pushes the popup down
-                right: 30, 
-                width: POPUP_WIDTH,
+                top: insets.top + 65,
+                right: 30,
+                width: popupWidth,
                 borderColor: dropdownBorder,
                 opacity: dropdownOpacity,
                 transform: [{ scale: dropdownScale }],
@@ -606,8 +602,8 @@ const styles = StyleSheet.create({
   },
   dropdownCard: {
     position: "absolute",
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 23,
+    borderWidth: 1,   // was StyleSheet.hairlineWidth
     shadowOffset: { width: 0, height: 8 },
     overflow: "hidden",
   },

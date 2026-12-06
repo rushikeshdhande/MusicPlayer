@@ -11,7 +11,7 @@ import Svg, {
   Circle,
   Line,
 } from "react-native-svg";
-import { SF, sfFont } from "./playerShared";
+import { SF, sfFont } from "../../playerShared";
 
 /* ───────────────────────── colour helpers ───────────────────────── */
 
@@ -369,9 +369,11 @@ export const RadioExpandedPreview = React.memo(function RadioExpandedPreview({
           <Text numberOfLines={1} style={styles.title}>
             {title}
           </Text>
-          <Text numberOfLines={1} style={styles.subtitle}>
-            {subtitle}
-          </Text>
+       {subtitle ? (
+  <Text numberOfLines={1} style={styles.subtitle}>
+    {subtitle}
+  </Text>
+) : null}
         </View>
 
         <TouchableOpacity
@@ -442,17 +444,22 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingRight: 12,
+    alignItems: "flex-start", 
   },
   title: {
     color: "#ffffff",
     fontSize: 22,
     ...sfFont(SF.regular, "600"),
+     alignSelf: "stretch",
+  textAlign: "left",
   },
   subtitle: {
     color: "rgba(255,255,255,0.62)",
     fontSize: 20,
     marginTop: 2,
     ...sfFont(SF.regular, "400"),
+     alignSelf: "stretch",
+  textAlign: "left",
   },
   circleBtn: {
     width: 34,

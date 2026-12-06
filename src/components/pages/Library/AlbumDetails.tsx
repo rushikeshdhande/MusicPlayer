@@ -1,4 +1,4 @@
-// src/components/AlbumDetails.tsx
+﻿// src/components/AlbumDetails.tsx
 import React, {
   useCallback,
   useEffect,
@@ -18,6 +18,8 @@ import {
   Animated,
   Easing,
   Platform,
+  TextInput,
+  KeyboardAvoidingView,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,52 +30,52 @@ import Svg, { Path, Defs, LinearGradient, Stop, Rect } from "react-native-svg";
 import { BlurView, BlurTargetView } from "expo-blur";
 import { getColors } from "react-native-image-colors";
 import type { ComponentRef } from "react";
-import SparkleOverlay from "./SparkleOverlay";
+import SparkleOverlay from "../Player/SparkleOverlay";
 // -- Components ----------------------------------------------
-import { GlassIconBtn } from "./LibraryPageHeaders";
-import { GlassBG } from "./GlassCard";
-import { ScreenLoader } from "./Loader";
+import { ScreenLoader } from "../../Loader";
 // -- Hooks + store -------------------------------------------
-import { useTheme } from "../core/hooks/useTheme";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { showToast } from "../core/utils/toast";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { showToast } from "../../../core/utils/toast";
 import {
   PlayIcon,
   ShuffleIcon,
   PinSongIcon,
   SkipNextIcon,
-} from "../icons/Icons";
+} from "../../../icons/Icons";
 import {
   getCachedTags,
   getCachedArtwork,
   hasCachedTags,
   readAndCacheTags,
   setCachedArtwork,
-} from "../core/services/audioTags/tagService";
-import { readGenreYear } from "../core/services/audioTags/readGenreYear";
+} from "../../../core/services/audioTags/tagService";
+import { readGenreYear } from "../../../core/services/audioTags/readGenreYear";
 
 // -- Share helpers -------------------------------------------
-import { shareAlbum, shareSong } from "../core/utils/shareUrl";
-import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
-import { useCatalogVersion } from "../core/services/api/catalogEvents";
+import { shareAlbum, shareSong } from "../../../core/utils/shareUrl";
+import { REMOTE_ALBUMS } from "../../../core/services/api/remoteAlbums";
+import { useCatalogVersion } from "../../../core/services/api/catalogEvents";
 import {
   ensureCatalogLoaded,
   isCatalogLoaded,
-} from "../core/services/api/remoteCatalog";
+} from "../../../core/services/api/remoteCatalog";
 
 const FONT = "sans-serif";
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
-const LOSSLESS_ICON = require("../../assets/icons/lossless-icon.png");
-const DIGITAL_MASTER_ICON = require("../../assets/icons/digitalmaster.png");
-const MORE_ICON = require("../../assets/apple/moreicon.png");
-const BACK_ICON = require("../../assets/icons/backicon.png");
-const CREATE_PLAYLIST_ICON = require("../../assets/icons/createplaylisticona.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
+const LOSSLESS_ICON = require("../../../../assets/icons/lossless-icon.png");
+const DIGITAL_MASTER_ICON = require("../../../../assets/icons/digitalmaster.png");
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
+const BACK_ICON = require("../../../../assets/icons/backicon.png");
+const CREATE_PLAYLIST_ICON = require("../../../../assets/icons/createplaylisticona.png");
 
 const PINNED_FILE = (FileSystem.documentDirectory ?? "") + "pinned_songs.json";
 const STORAGE_PLAYLISTS = "@library_playlists";
+// Same key the Library page uses for its pinned section (map of song id -> true)
+const STORAGE_PINNED_SONGS = "@library_pinned_songs";
 
 const UNKNOWN_ALBUM = "Untitled Album";
 const UNKNOWN_ARTIST = "various artists.";
@@ -89,7 +91,6 @@ const HEADER_CONTENT_H = 44;
 
 const IS_ANDROID = Platform.OS === "android";
 
-const POPUP_WIDTH = 160;
 const HAIRLINE = StyleSheet.hairlineWidth;
 
 // -- Song row sizing -----------------------------------------
@@ -119,9 +120,9 @@ const ShareSvg = ({
 //  Back zooms in while front zooms out, smoothly, in a loop.
 // ============================================================
 //  LIVE ALBUM HERO  (single-song albums with livePreview: true)
-//  - backImage  : background (forest etc.)          — zooms IN
-//  - middleImage: mid layer (characters/foreground) — subtle drift
-//  - frontImage : transparent PNG/WebP cutout       — zooms OUT
+//  - backImage  : background (forest etc.)          â€” zooms IN
+//  - middleImage: mid layer (characters/foreground) â€” subtle drift
+//  - frontImage : transparent PNG/WebP cutout       â€” zooms OUT
 const LiveAlbumHero = React.memo(function LiveAlbumHero({
   backImage,
   middleImage,
@@ -225,7 +226,7 @@ const LiveAlbumHero = React.memo(function LiveAlbumHero({
         ]}
       /> */}
 
-      {/* 4. SPARKLES — on top of all artwork layers */}
+      {/* 4. SPARKLES â€” on top of all artwork layers */}
       {sparkle ? (
         <SparkleOverlay
           width={width}
@@ -275,6 +276,99 @@ const LiveAlbumHero = React.memo(function LiveAlbumHero({
     </View>
   );
 });
+
+// -- Small stroke icon used by the album options sheet -------
+const GLYPH_STAR =
+  "m12 17.328-5.403 3.286a.75.75 0 0 1-1.12-.813l1.456-6.155-4.796-4.123a.75.75 0 0 1 .428-1.316l6.303-.517 2.44-5.835a.75.75 0 0 1 1.384 0l2.44 5.835 6.303.517a.75.75 0 0 1 .427 1.316l-4.795 4.123 1.456 6.155a.75.75 0 0 1-1.12.813L12 17.328z";
+const GLYPH_PLUS = "M12 5v14M5 12h14";
+
+const Glyph = ({
+  d,
+  color,
+  size = 20,
+  filled = false,
+}: {
+  d: string;
+  color: string;
+  size?: number;
+  filled?: boolean;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d={d}
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill={filled ? color : "none"}
+    />
+  </Svg>
+);
+
+// -- Album storage helpers -----------------------------------
+const songIdOf = (s: any): string => String(s?.id || s?._id || "");
+
+const readPinnedMap = async (): Promise<Record<string, boolean>> => {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_PINNED_SONGS);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const writePinnedMap = (map: Record<string, boolean>) =>
+  AsyncStorage.setItem(STORAGE_PINNED_SONGS, JSON.stringify(map));
+
+// -- Header round icon button (solid #232220 background) ------
+const HEADER_BTN_BG = "rgba(35, 34, 32, 0.55)"; // #232220 at 55% opacity
+const HEADER_BTN_BLUR = 100; // blur strength (0-100)
+
+const HeaderIconBtn = ({
+  icon,
+  iconStyle,
+  onPress,
+}: {
+  icon: any;
+  iconStyle?: any;
+  onPress?: () => void;
+}) => {
+  const flat: any = StyleSheet.flatten(iconStyle) ?? {};
+  const size: number = flat.width ?? 18;
+  const tint: string = flat.tintColor ?? "#ffffff";
+  const Icon = icon;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      style={styles.headerBtn}
+    >
+      <BlurView
+        intensity={HEADER_BTN_BLUR}
+        tint="dark"
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <View
+        style={[StyleSheet.absoluteFill, { backgroundColor: HEADER_BTN_BG }]}
+        pointerEvents="none"
+      />
+      {typeof icon === "function" ? (
+        <Icon size={size} color={tint} />
+      ) : (
+        <Image
+          source={icon}
+          style={{ width: size, height: flat.height ?? size, tintColor: tint }}
+          resizeMode="contain"
+          fadeDuration={0}
+        />
+      )}
+    </TouchableOpacity>
+  );
+};
 
 const cleanName = (raw?: string | null, fallback = ""): string => {
   if (!raw) return fallback;
@@ -480,7 +574,16 @@ export default function AlbumDetailsScreen() {
   const [pinnedIds, setPinnedIds] = useState<Record<string, boolean>>({});
   const pinnedLoaded = useRef(false);
 
-  const [menuVisible, setMenuVisible] = useState(false);
+  const { height: winH } = useWindowDimensions();
+
+  // -- Album options sheet (top-right ••• button) --
+  const [albumMenuVisible, setAlbumMenuVisible] = useState(false);
+  const [albumMenuMode, setAlbumMenuMode] = useState<
+    "main" | "playlists" | "create"
+  >("main");
+  const [albumPlaylists, setAlbumPlaylists] = useState<any[]>([]);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [albumPinned, setAlbumPinned] = useState(false);
 
   const [tagVersion, setTagVersion] = useState(0);
   const requestedRef = useRef<Set<string>>(new Set());
@@ -518,57 +621,6 @@ const heroBlurOpacity = scrollY.interpolate({
         useNativeDriver: true,
       }),
     [scrollY],
-  );
-
-  const menuScale = useRef(new Animated.Value(0.9)).current;
-  const menuOpacity = useRef(new Animated.Value(0)).current;
-  const menuClosing = useRef(false);
-
-  useEffect(() => {
-    if (!menuVisible) return;
-    menuClosing.current = false;
-    menuScale.setValue(0.9);
-    menuOpacity.setValue(0);
-    Animated.parallel([
-      Animated.timing(menuScale, {
-        toValue: 1,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(menuOpacity, {
-        toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [menuVisible, menuScale, menuOpacity]);
-
-  const closeMenu = useCallback(
-    (after?: () => void) => {
-      if (menuClosing.current) return;
-      menuClosing.current = true;
-      Animated.parallel([
-        Animated.timing(menuScale, {
-          toValue: 0.94,
-          duration: 140,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(menuOpacity, {
-          toValue: 0,
-          duration: 140,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        menuClosing.current = false;
-        setMenuVisible(false);
-        after?.();
-      });
-    },
-    [menuScale, menuOpacity],
   );
 
   useEffect(() => {
@@ -911,8 +963,6 @@ const heroBlurOpacity = scrollY.interpolate({
     [albumSongs, withArt],
   );
 
-  const isDark = theme.mode === "dark";
-
   const ON_BG_TEXT = "#ffffff";
   const ON_BG_SUB = "rgba(255,255,255,0.6)";
   const ON_BG_DIVIDER = "rgba(255,255,255,0.16)";
@@ -923,19 +973,6 @@ const heroBlurOpacity = scrollY.interpolate({
   const lineColor = ON_BG_DIVIDER;
 
   const circleBg = "rgba(255,255,255,0.15)";
-
-  const headerColors = useMemo(
-    () => ({
-      background: screenBg,
-      surface: theme.surface,
-      border: theme.border,
-      text: "#ffffff",
-      textSecondary: "rgba(255,255,255,0.72)",
-      textMuted: "rgba(255,255,255,0.56)",
-      primary: "#ffffff",
-    }),
-    [theme, screenBg],
-  );
 
   // Local songs: read genre / year from inside the files
   const [fileMeta, setFileMeta] = useState({ genre: "", year: "" });
@@ -1213,6 +1250,219 @@ const heroBlurOpacity = scrollY.interpolate({
     }
   }, []);
 
+  // ============================================================
+  //  ALBUM OPTIONS
+  // ============================================================
+  // Favourite = every song of this album is in the Favourite Songs list
+  const albumFav =
+    albumSongs.length > 0 &&
+    albumSongs.every((s: any) => !!favorites[songIdOf(s)]);
+
+  // Pinned = any song of this album is in the Library's pinned list
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const map = await readPinnedMap();
+      if (cancelled) return;
+      setAlbumPinned(albumSongs.some((s: any) => !!map[songIdOf(s)]));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [albumSongs]);
+
+  const openAlbumMenu = useCallback(() => {
+    setAlbumMenuMode("main");
+    setNewPlaylistName("");
+    setAlbumMenuVisible(true);
+  }, []);
+
+  const closeAlbumMenu = useCallback(() => {
+    setAlbumMenuVisible(false);
+  }, []);
+
+  // Pin Album -> shows in the pinned section at the top of the Library page
+  const handlePinAlbum = async () => {
+    closeAlbumMenu();
+    try {
+      const map = await readPinnedMap();
+      const ids = albumSongs.map(songIdOf).filter(Boolean);
+
+      if (ids.some((id) => map[id])) {
+        ids.forEach((id) => delete map[id]);
+        await writePinnedMap(map);
+        setAlbumPinned(false);
+        showToast("Album unpinned");
+        return;
+      }
+
+      // The Library pins by song id and only knows songs from the media store
+      const inStore = albumSongs.filter((s: any) =>
+        songs.some((x: any) => songIdOf(x) === songIdOf(s)),
+      );
+      const rep =
+        inStore.find((s: any) => syncArtwork(s, artworkMap)) ?? inStore[0];
+      if (!rep) {
+        showToast("Could not pin album");
+        return;
+      }
+
+      map[songIdOf(rep)] = true;
+      await writePinnedMap(map);
+      setAlbumPinned(true);
+      showToast("Album pinned to Library");
+    } catch {
+      showToast("Could not pin album");
+    }
+  };
+
+  // Add to a Playlist -> existing playlists + create a new one
+  const openAlbumPlaylists = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_PLAYLISTS);
+      const all = raw ? JSON.parse(raw) : [];
+      setAlbumPlaylists(Array.isArray(all) ? all : []);
+      setAlbumMenuMode("playlists");
+    } catch {
+      showToast("Could not load playlists");
+    }
+  };
+
+  const mergeSongs = (existing: any[], incoming: any[]) => {
+    const have = new Set(existing.map((s: any) => String(s.id)));
+    return [...existing, ...incoming.filter((s: any) => !have.has(String(s.id)))];
+  };
+
+  const addAlbumToPlaylist = async (pl: any) => {
+    if (playableSongs.length === 0) return;
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_PLAYLISTS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      const all: any[] = Array.isArray(parsed) ? parsed : [];
+      const updated = all.map((p: any) =>
+        p.id === pl.id
+          ? {
+              ...p,
+              songs: mergeSongs(p.songs ?? [], playableSongs),
+              artwork: p.artwork ?? albumArtwork ?? null,
+              updatedAt: Date.now(),
+            }
+          : p,
+      );
+      await AsyncStorage.setItem(STORAGE_PLAYLISTS, JSON.stringify(updated));
+      showToast(`Added to "${pl.name}"`);
+      closeAlbumMenu();
+    } catch {
+      showToast("Could not add to playlist");
+    }
+  };
+
+  const createPlaylistWithAlbum = async () => {
+    const name = newPlaylistName.trim();
+    if (!name) {
+      showToast("Enter a playlist name");
+      return;
+    }
+    if (playableSongs.length === 0) return;
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_PLAYLISTS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      const all: any[] = Array.isArray(parsed) ? parsed : [];
+      if (all.some((p: any) => norm(p?.name) === norm(name))) {
+        showToast("A playlist with this name already exists");
+        return;
+      }
+      const now = Date.now();
+      const created = {
+        id: `pl_${now}`,
+        name,
+        songs: playableSongs,
+        artwork: albumArtwork ?? null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await AsyncStorage.setItem(
+        STORAGE_PLAYLISTS,
+        JSON.stringify([...all, created]),
+      );
+      showToast(`Added to "${name}"`);
+      closeAlbumMenu();
+    } catch {
+      showToast("Could not create playlist");
+    }
+  };
+
+  // Play Next -> whole album goes right after the current song
+  const handleAlbumPlayNext = () => {
+    closeAlbumMenu();
+    if (playableSongs.length === 0) return;
+    const st: any = usePlayerStore.getState();
+
+    if (!st.currentTrack) {
+      playFrom(0);
+      return;
+    }
+    const curId = String(st.currentTrack.id);
+    const items = playableSongs.filter((s: any) => String(s.id) !== curId);
+    if (items.length === 0) {
+      showToast("Already playing");
+      return;
+    }
+    if (typeof st.playNext === "function") {
+      // reversed, so the album ends up in the right order
+      [...items].reverse().forEach((s: any) => st.playNext(s));
+      showToast("Album will play next");
+      return;
+    }
+    if (Array.isArray(st.queue) && typeof st.setQueue === "function") {
+      const ids = new Set(items.map((s: any) => String(s.id)));
+      const without = st.queue.filter((q: any) => !ids.has(String(q.id)));
+      const at = without.findIndex((q: any) => String(q.id) === curId);
+      const next = [...without];
+      next.splice(at + 1, 0, ...items);
+      st.setQueue(next);
+      showToast("Album will play next");
+      return;
+    }
+    showToast("Could not queue album");
+  };
+
+  // Share Album (wait for the sheet to slide away first)
+  const handleShareAlbumFromMenu = () => {
+    closeAlbumMenu();
+    setTimeout(() => {
+      handleShareAlbum();
+    }, 300);
+  };
+
+  // Favourite -> adds every song of this album to the Favourite Songs list
+  // (or removes them all again when the whole album is already favourited)
+  const handleFavouriteAlbum = () => {
+    closeAlbumMenu();
+    const ids = albumSongs.map(songIdOf).filter(Boolean);
+    if (ids.length === 0) return;
+    try {
+      const st: any = useMediaStore.getState();
+      const nextFav: Record<string, boolean> = { ...(st.favoritesSong || {}) };
+      const removing = ids.every((id) => !!nextFav[id]);
+
+      if (typeof st.toggleSongFavorite === "function") {
+        ids.forEach((id) => {
+          if (removing === !!nextFav[id]) st.toggleSongFavorite(id);
+        });
+      } else {
+        ids.forEach((id) => {
+          if (removing) delete nextFav[id];
+          else nextFav[id] = true;
+        });
+        useMediaStore.setState({ favoritesSong: nextFav } as any);
+      }
+      showToast(removing ? "Removed from Favourites" : "Added to Favourites");
+    } catch {
+      showToast("Could not update Favourites");
+    }
+  };
+
   useEffect(() => {
     (async () => {
       try {
@@ -1450,103 +1700,22 @@ const heroBlurOpacity = scrollY.interpolate({
     return () => clearTimeout(timer);
   }, [showLoading, selectedSongIndex]);
 
-  const menuShadow = isDark
-    ? { color: "#000", opacity: 0.35, radius: 16, elevation: 18 }
-    : { color: "#000", opacity: 0.18, radius: 12, elevation: 8 };
-
-  const renderPopupCard = () => {
-    const tintBg = isDark
-      ? "rgba(28, 28, 30, 0.32)"
-      : "rgba(232, 232, 236, 0.07)";
-
-    if (IS_ANDROID) {
-      return (
-        <View
-          style={{
-            flex: 1,
-            borderRadius: 12,
-            overflow: "hidden",
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.12)",
-            backgroundColor: isDark
-              ? "rgba(28, 28, 30, 0.98)"
-              : "rgba(250, 250, 250, 0.99)",
-          }}
+  const renderAlbumOption = (
+    icon: React.ReactNode,
+    label: string,
+    onPress: () => void,
+  ) => (
+    <TouchableOpacity style={styles.option} onPress={onPress}>
+      <View style={styles.optionRow}>
+        {icon}
+        <Text
+          style={[styles.optionText, { color: theme.text, marginLeft: 12 }]}
         >
-          {albumArtwork ? (
-            <Image
-              source={{ uri: albumArtwork }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-              blurRadius={30}
-              fadeDuration={0}
-            />
-          ) : null}
-
-          <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: tintBg }]}
-            pointerEvents="none"
-          />
-
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={{ paddingVertical: 6 }}
-          >
-            <TouchableOpacity
-              style={styles.menuRow}
-              onPress={() => closeMenu(() => nav.navigate("Settings"))}
-            >
-              <Text style={[styles.menuText, { color: "#ffff" }]}>
-                Settings
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.menuRow}
-              onPress={() => closeMenu(() => nav.navigate("Account"))}
-            >
-              <Text style={[styles.menuText, { color: "#ffff" }]}>Account</Text>
-            </TouchableOpacity>
-          </Pressable>
-        </View>
-      );
-    }
-
-    return (
-      <GlassBG
-        radius={12}
-        lightMode={!isDark}
-        blurTarget={blurTargetRef}
-        settings={{
-          tintOpacity: isDark ? 0.55 : 0.7,
-          frostBlur: 24,
-          distortionStrength: 45,
-        }}
-        style={{ flex: 1 }}
-      >
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={{ paddingVertical: 6 }}
-        >
-          <TouchableOpacity
-            style={styles.menuRow}
-            onPress={() => closeMenu(() => nav.navigate("Settings"))}
-          >
-            <Text style={[styles.menuText, { color: theme.text }]}>
-              Settings
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.menuRow}
-            onPress={() => closeMenu(() => nav.navigate("Account"))}
-          >
-            <Text style={[styles.menuText, { color: theme.text }]}>
-              Account
-            </Text>
-          </TouchableOpacity>
-        </Pressable>
-      </GlassBG>
-    );
-  };
+          {label}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: screenBg }]}>
@@ -1558,8 +1727,7 @@ const heroBlurOpacity = scrollY.interpolate({
         {/* -- HEADER -- */}
         <View style={[styles.headerWrapper, { paddingTop: insets.top + 8 }]}>
           <View style={styles.headerContent}>
-            <GlassIconBtn
-              colors={headerColors}
+            <HeaderIconBtn
               icon={BACK_ICON}
               iconStyle={{ width: 16, height: 16 }}
               onPress={() => nav.goBack()}
@@ -1567,22 +1735,20 @@ const heroBlurOpacity = scrollY.interpolate({
 
             <View style={styles.headerRight}>
               {albumSongs.length > 0 && albumSongs.every(isRemoteSong) && (
-                <GlassIconBtn
-                  colors={headerColors}
-                  icon={ShareSvg}
-                  iconStyle={{ width: 18, height: 18, tintColor: theme.text }}
+                <HeaderIconBtn
+                      icon={ShareSvg}
+                  iconStyle={{ width: 22, height: 22, tintColor: theme.text }}
                   onPress={handleShareAlbum}
                 />
               )}
-              <GlassIconBtn
-                colors={headerColors}
-                icon={MORE_ICON}
+              <HeaderIconBtn
+                  icon={MORE_ICON}
                 iconStyle={{
                   width: 18,
                   height: 18,
                   tintColor: theme.iconsColour,
                 }}
-                onPress={() => setMenuVisible(true)}
+                onPress={openAlbumMenu}
               />
             </View>
           </View>
@@ -1691,7 +1857,7 @@ const heroBlurOpacity = scrollY.interpolate({
                 </Text>
               </View>
 
-              {/* Genre • Year • Lossless */}
+              {/* Genre â€¢ Year â€¢ Lossless */}
               <View style={styles.metaRow}>
                 <Text
                   style={[styles.meta, { color: subTextColor }]}
@@ -1794,39 +1960,217 @@ const heroBlurOpacity = scrollY.interpolate({
           }
         />
 
-        {menuVisible ? (
-          <View
-            pointerEvents="box-none"
-            style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 100 }]}
-          >
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => closeMenu()}
-            />
-
-            <Animated.View
-              style={[
-                styles.menuCard,
-                {
-                  top: insets.top + 54,
-                  right: 10,
-                  width: POPUP_WIDTH,
-                  opacity: menuOpacity,
-                  transform: [{ scale: menuScale }],
-                  shadowColor: menuShadow.color,
-                  shadowOpacity: menuShadow.opacity,
-                  shadowRadius: menuShadow.radius,
-                  elevation: menuShadow.elevation,
-                },
-              ]}
-            >
-              {renderPopupCard()}
-            </Animated.View>
-          </View>
-        ) : null}
       </BlurTargetView>
 
       <ScreenLoader visible={showLoading} />
+
+      {/* -- ALBUM OPTIONS (slides up from the bottom) -- */}
+      <Modal
+        visible={albumMenuVisible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={closeAlbumMenu}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalRoot}
+          behavior={IS_ANDROID ? "height" : "padding"}
+        >
+          {/* transparent: no dark overlay, tap outside still closes */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeAlbumMenu} />
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.surface,
+                paddingBottom: insets.bottom + 12,
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <View
+              style={[styles.sheetHandle, { backgroundColor: theme.border }]}
+            />
+
+            <View style={styles.sheetHeader}>
+              <Image
+                source={
+                  albumArtwork ? { uri: albumArtwork } : MUSIC_DEFAULT_PNG
+                }
+                style={styles.sheetArt}
+                fadeDuration={0}
+              />
+              <View style={styles.sheetHeaderText}>
+                <Text
+                  style={[styles.sheetTitle, { color: theme.text }]}
+                  numberOfLines={1}
+                >
+                  {displayAlbumName}
+                </Text>
+                <Text
+                  style={[styles.sheetSub, { color: theme.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {albumArtist}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={[styles.sheetDivider, { backgroundColor: theme.border }]}
+            />
+
+            {albumMenuMode === "main" ? (
+              <ScrollView
+                style={{ maxHeight: winH * 0.55 }}
+                showsVerticalScrollIndicator={false}
+              >
+                {renderAlbumOption(
+                  <PinSongIcon size={20} color={theme.iconsColour} />,
+                  albumPinned ? "Unpin Album" : "Pin Album",
+                  handlePinAlbum,
+                )}
+                {renderAlbumOption(
+                  <Image
+                    source={CREATE_PLAYLIST_ICON}
+                    style={[styles.optionIcon, { tintColor: theme.iconsColour }]}
+                    resizeMode="contain"
+                    fadeDuration={0}
+                  />,
+                  "Add to a Playlist...",
+                  openAlbumPlaylists,
+                )}
+                {renderAlbumOption(
+                  <SkipNextIcon size={20} color={theme.iconsColour} />,
+                  "Play Next",
+                  handleAlbumPlayNext,
+                )}
+                {renderAlbumOption(
+                  <ShareSvg size={20} color={theme.iconsColour} />,
+                  "Share Album",
+                  handleShareAlbumFromMenu,
+                )}
+                {renderAlbumOption(
+                  <Glyph
+                    d={GLYPH_STAR}
+                    color={theme.iconsColour}
+                    filled={albumFav}
+                  />,
+                  albumFav ? "Unfavourite" : "Favourite",
+                  handleFavouriteAlbum,
+                )}
+              </ScrollView>
+            ) : albumMenuMode === "playlists" ? (
+              <View>
+                <Text
+                  style={[styles.subHeader, { color: theme.textSecondary }]}
+                >
+                  Add album to a playlist
+                </Text>
+
+                <ScrollView
+                  style={{ maxHeight: winH * 0.4 }}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {renderAlbumOption(
+                    <Glyph d={GLYPH_PLUS} color={theme.iconsColour} />,
+                    "New Playlist",
+                    () => setAlbumMenuMode("create"),
+                  )}
+
+                  {albumPlaylists.length === 0 ? (
+                    <Text
+                      style={[
+                        styles.noPlaylists,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      No playlists yet
+                    </Text>
+                  ) : (
+                    albumPlaylists.map((pl: any) => (
+                      <TouchableOpacity
+                        key={pl.id}
+                        style={styles.option}
+                        onPress={() => addAlbumToPlaylist(pl)}
+                      >
+                        <Text
+                          style={[styles.optionText, { color: theme.text }]}
+                          numberOfLines={1}
+                        >
+                          {`• ${pl.name}`}
+                        </Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
+
+                <TouchableOpacity
+                  style={styles.option}
+                  onPress={() => setAlbumMenuMode("main")}
+                >
+                  <Text
+                    style={[styles.optionText, { color: theme.textSecondary }]}
+                  >
+                    {"‹ Back"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View>
+                <Text
+                  style={[styles.subHeader, { color: theme.textSecondary }]}
+                >
+                  Name your new playlist
+                </Text>
+
+                <TextInput
+                  value={newPlaylistName}
+                  onChangeText={setNewPlaylistName}
+                  placeholder="Playlist name"
+                  placeholderTextColor={theme.textSecondary}
+                  autoFocus
+                  maxLength={60}
+                  returnKeyType="done"
+                  onSubmitEditing={createPlaylistWithAlbum}
+                  style={[
+                    styles.nameInput,
+                    { color: theme.text, borderColor: theme.border },
+                  ]}
+                />
+
+                <TouchableOpacity
+                  style={[
+                    styles.createBtn,
+                    {
+                      backgroundColor: theme.text,
+                      opacity: newPlaylistName.trim() ? 1 : 0.5,
+                    },
+                  ]}
+                  onPress={createPlaylistWithAlbum}
+                  disabled={!newPlaylistName.trim()}
+                >
+                  <Text style={[styles.createBtnText, { color: theme.surface }]}>
+                    Create and add album
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.option}
+                  onPress={() => setAlbumMenuMode("playlists")}
+                >
+                  <Text
+                    style={[styles.optionText, { color: theme.textSecondary }]}
+                  >
+                    {"‹ Back"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal
         visible={!!selectedSong}
@@ -2065,6 +2409,16 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
     textAlign: "center",
     marginHorizontal: 12,
+  },
+  headerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    overflow: "hidden",
+    borderWidth: 0.7,
+    borderColor: "rgba(255,255,255,0.3)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerRight: {
     flexDirection: "row",
@@ -2383,6 +2737,25 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     fontFamily: FONT,
   },
+  nameInput: {
+    height: 48,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    fontFamily: FONT,
+    marginHorizontal: 4,
+    marginBottom: 12,
+  },
+  createBtn: {
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 4,
+    marginBottom: 4,
+  },
+  createBtnText: { fontSize: 16, fontWeight: "700", fontFamily: FONT },
   cancel: {
     marginTop: 8,
     paddingVertical: 14,

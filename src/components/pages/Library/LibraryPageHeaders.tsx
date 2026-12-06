@@ -1,4 +1,4 @@
-// src/components/layout/LibraryPageHeaders.tsx
+﻿// src/components/layout/LibraryPageHeaders.tsx
 import React, {
   useCallback,
   useEffect,
@@ -16,20 +16,17 @@ import {
   Modal,
   Pressable,
   Animated,
-  Easing,
   ScrollView,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { showToast } from "../core/utils/toast";
-import { APP_FONT_FAMILY } from "../core/utils/globalFont";
-import { GlassBG } from "./GlassCard";
-import { blurTargetRef } from "../core/navigation/blurTarget";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { showToast } from "../../../core/utils/toast";
+import { APP_FONT_FAMILY } from "../../../core/utils/globalFont";
 
-const BACK_ICON = require("../../assets/icons/backicon.png");
+const BACK_ICON = require("../../../../assets/icons/backicon.png");
 const FONT = APP_FONT_FAMILY || "sans-serif";
 
 const DEFAULT_COLORS = {
@@ -43,11 +40,11 @@ const DEFAULT_COLORS = {
   isDark: true,
 };
 
-// ── Glass button sizing (shared) ──────────────────────────────────────
+// ── Glass button sizing (shared) ─────────────────────────────────────
 const GLASS_BTN_SIZE = 38;
 const GLASS_BTN_RADIUS = 19;
 
-// ── Helpers ────────────────────────────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────
 const isLightHex = (raw: string | null | undefined): boolean => {
   if (!raw || typeof raw !== "string") return false;
   let h = raw.trim().replace(/^#/, "");
@@ -84,23 +81,7 @@ const MoreIcon = ({
   </Svg>
 );
 
-// ── Share icon ────────────────────────────────────────────────────────
-const ShareIcon = ({
-  size = 22,
-  color = "#ffffff",
-}: {
-  size?: number;
-  color?: string;
-}) => (
-  <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-    <Path
-      fill={color}
-      d="M8.007 10.42c-.338 0-.617-.293-.617-.643V2.752l.046-1.041-.41.517-.922 1.04a.549.549 0 01-.418.189.542.542 0 01-.55-.559c0-.174.06-.3.172-.419L7.536.223C7.695.056 7.848 0 8.006 0c.166 0 .312.056.471.223l2.228 2.256a.575.575 0 01.179.42.547.547 0 01-.557.558.559.559 0 01-.418-.189l-.921-1.04-.411-.51.053 1.034v7.025c0 .35-.279.643-.623.643zM4.18 16C2.75 16 2 15.218 2 13.723V6.858c0-1.501.75-2.277 2.181-2.277h1.81v1.39H4.267c-.61 0-.948.335-.948 1.006v6.62c0 .671.338 1.006.948 1.006h7.466c.603 0 .948-.335.948-1.005V6.977c0-.67-.345-1.006-.948-1.006h-1.704v-1.39h1.79c1.438 0 2.181.783 2.181 2.277v6.865C14 15.218 13.257 16 11.819 16H4.18z"
-    />
-  </Svg>
-);
-
-// ── Types ──────────────────────────────────────────────────────────────
+// ── Types ────────────────────────────────────────────────────────────
 type HeaderAction = {
   key?: string;
   icon?: any;
@@ -133,24 +114,23 @@ type Props = {
   showDefaultMenu?: boolean;
 };
 
-// ── Shared button style ───────────────────────────────────────────────
+// ── Shared button style (matches Header.tsx) ─────────────────────────
 const makeGlassBtnStyle = (isDark: boolean) => ({
   width: GLASS_BTN_SIZE,
   height: GLASS_BTN_SIZE,
   alignItems: "center" as const,
   justifyContent: "center" as const,
-  
   borderRadius: GLASS_BTN_RADIUS,
   backgroundColor: isDark
-    ? "rgba(23, 21, 21, 0.43)"     // ← light glass in dark mode
-    : "rgba(0,0,0,0.06)",          // ← light glass in light mode
-  borderWidth: StyleSheet.hairlineWidth,
+    ? "rgba(23, 21, 21, 0.43)"
+    : "rgba(0,0,0,0.06)",
+  borderWidth: 0.7,
   borderColor: isDark
-    ? "rgba(211, 196, 196, 0.48)"     // ← stronger border in dark mode
+    ? "rgba(211, 196, 196, 0.48)"
     : "rgba(0,0,0,0.18)",
 });
 
-// ── Glass Icon Button — fully transparent, no GlassBG ─────────────────
+// ── Glass Icon Button ────────────────────────────────────────────────
 export const GlassIconBtn = ({
   icon,
   onPress,
@@ -162,7 +142,6 @@ export const GlassIconBtn = ({
   const C = colors || DEFAULT_COLORS;
   const isDark = useMemo(() => deriveIsDark(C), [C]);
 
-  // Strip tintColor so theme controls it
   const safeIconStyle = { ...(iconStyle || {}) };
   delete safeIconStyle.tintColor;
 
@@ -218,7 +197,7 @@ export const GlassIconBtn = ({
   );
 };
 
-// ── Glass Menu Button (⋮) — transparent trigger, glassy popup ─────────
+// ── Glass Menu Button (⋮) ────────────────────────────────────────────
 const GlassMenuButton = ({
   colors,
   menuItems = [],
@@ -235,26 +214,27 @@ const GlassMenuButton = ({
   const styles = useMemo(() => createStyles(C, isDark), [C, isDark]);
 
   const [showMenu, setShowMenu] = useState(false);
-  const dropdownScale = useRef(new Animated.Value(0.9)).current;
+  const dropdownScale = useRef(new Animated.Value(0.85)).current;
   const dropdownOpacity = useRef(new Animated.Value(0)).current;
   const menuClosing = useRef(false);
 
+  // 👈 LIQUID SPRING ANIMATION (matches Header.tsx)
   useEffect(() => {
     if (!showMenu) return;
     menuClosing.current = false;
-    dropdownScale.setValue(0.9);
+    dropdownScale.setValue(0.85);
     dropdownOpacity.setValue(0);
+
     Animated.parallel([
-      Animated.timing(dropdownScale, {
+      Animated.spring(dropdownScale, {
         toValue: 1,
-        duration: 200,
-        easing: Easing.out(Easing.cubic),
+        friction: 5,
+        tension: 60,
         useNativeDriver: true,
       }),
       Animated.timing(dropdownOpacity, {
         toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.quad),
+        duration: 200,
         useNativeDriver: true,
       }),
     ]).start();
@@ -266,15 +246,13 @@ const GlassMenuButton = ({
       menuClosing.current = true;
       Animated.parallel([
         Animated.timing(dropdownScale, {
-          toValue: 0.94,
-          duration: 140,
-          easing: Easing.in(Easing.quad),
+          toValue: 0.9,
+          duration: 150,
           useNativeDriver: true,
         }),
         Animated.timing(dropdownOpacity, {
           toValue: 0,
-          duration: 140,
-          easing: Easing.in(Easing.quad),
+          duration: 150,
           useNativeDriver: true,
         }),
       ]).start(() => {
@@ -332,19 +310,21 @@ const GlassMenuButton = ({
     ? { color: "#000", opacity: 0.35, radius: 16, elevation: 18 }
     : { color: "#000", opacity: 0.12, radius: 12, elevation: 6 };
 
+  const menuTextColor = isDark ? "#ffffff" : "#000000";
+
   return (
     <>
-      {/* ── ⋮ trigger — fully transparent, no dark fill ── */}
+      {/* ⋮ trigger */}
       <TouchableOpacity
         onPress={() => setShowMenu(true)}
         style={makeGlassBtnStyle(isDark)}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         activeOpacity={0.7}
       >
-        <MoreIcon size={20} color={isDark ? "#fff" : "#000"} />
+        <MoreIcon size={20} color={menuTextColor} />
       </TouchableOpacity>
 
-      {/* ── Dropdown popup (glassy, readable) ── */}
+      {/* Dropdown popup — liquid spring, matches Header.tsx */}
       <Modal
         visible={showMenu}
         transparent
@@ -370,16 +350,11 @@ const GlassMenuButton = ({
               } as any,
             ]}
           >
-            <GlassBG
-              radius={12}
-              lightMode={!isDark}
-              blurTarget={blurTargetRef}
-              settings={{
-                tintOpacity: isDark ? 0.85 : 0.9,
-                frostBlur: 20,
-                distortionStrength: 0,
-              }}
-              style={{ flex: 1 }}
+            <View
+              style={[
+                styles.dropdownBg,
+                { backgroundColor: isDark ? "#1c1c1e" : "#ffffff" },
+              ]}
             >
               <ScrollView
                 style={{ maxHeight: 400 }}
@@ -416,7 +391,7 @@ const GlassMenuButton = ({
                   })}
                 </Pressable>
               </ScrollView>
-            </GlassBG>
+            </View>
           </Animated.View>
         </Pressable>
       </Modal>
@@ -424,7 +399,7 @@ const GlassMenuButton = ({
   );
 };
 
-// ── Library Page Header ───────────────────────────────────────────────
+// ── Library Page Header ──────────────────────────────────────────────
 export default function LibraryPageHeaders({
   colors,
   topInset = 0,
@@ -494,7 +469,7 @@ export default function LibraryPageHeaders({
             colors={C}
             icon={BACK_ICON}
             iconStyle={{ width: 16, height: 16 }}
-            onPress={onBack || (() => {})}
+            onPress={onBack || (() => { })}
           />
         ) : (
           <View style={{ width: GLASS_BTN_SIZE }} />
@@ -512,7 +487,7 @@ export default function LibraryPageHeaders({
             colors={C}
             icon={BACK_ICON}
             iconStyle={{ width: 16, height: 16 }}
-            onPress={onBack || (() => {})}
+            onPress={onBack || (() => { })}
           />
         ) : (
           <View style={{ width: GLASS_BTN_SIZE }} />
@@ -550,7 +525,7 @@ export default function LibraryPageHeaders({
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────
+// ── Styles ───────────────────────────────────────────────────────────
 const createStyles = (C: any, isDark: boolean) =>
   StyleSheet.create({
     topBar: {
@@ -618,6 +593,11 @@ const createStyles = (C: any, isDark: boolean) =>
     dropdownBackdrop: {
       flex: 1,
       backgroundColor: "transparent",
+    },
+    dropdownBg: {
+      flex: 1,
+      borderRadius: 12,
+      overflow: "hidden",
     },
     dropdownCard: {
       position: "absolute",

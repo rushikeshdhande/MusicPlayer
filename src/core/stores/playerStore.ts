@@ -1,6 +1,8 @@
 // src/stores/playerStore.ts
-import { create } from 'zustand';
-import { Song, RepeatMode } from '../types';
+import { create } from "zustand";
+import { Song } from "../types";
+
+export type RepeatModeString = "off" | "queue" | "track" | "one";
 
 interface PlayerState {
   queue: Song[];
@@ -10,16 +12,17 @@ interface PlayerState {
   position: number;
   duration: number;
   shuffle: boolean;
-  repeat: RepeatMode;
- isBuffering: boolean;
+  repeat: RepeatModeString;
+  isBuffering: boolean;
+
   setQueue: (q: Song[], index?: number) => void;
   setCurrentIndex: (i: number) => void;
   setCurrentTrack: (track: Song | null) => void;
   setPlaying: (v: boolean) => void;
   setProgress: (pos: number, dur: number) => void;
   setShuffle: (v: boolean) => void;
-  toggleShuffle: () => void; // Ã¢Å“â€¦ ADDED
-  setRepeat: (r: RepeatMode) => void;
+  toggleShuffle: () => void;
+  setRepeat: (r: RepeatModeString) => void;
   addToQueue: (song: Song) => void;
   playNext: (song: Song) => void;
   removeFromQueue: (index: number) => void;
@@ -35,8 +38,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   position: 0,
   duration: 0,
   shuffle: false,
-  repeat: 'off',
- isBuffering: false,
+  repeat: "off",
+  isBuffering: false,
+
   setQueue: (queue, index = 0) => {
     const safeIndex =
       queue.length === 0
@@ -64,7 +68,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setCurrentIndex: (i) => {
     const { queue, currentIndex } = get();
     if (i < 0 || i >= queue.length) return;
-    // No-op when nothing changes: avoids extra renders / duplicate detects.
     if (i === currentIndex) return;
     set({
       currentIndex: i,
@@ -86,8 +89,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   setShuffle: (shuffle) => set({ shuffle }),
-  
-  // Ã¢Å“â€¦ ADDED: Toggles the shuffle state cleanly
+
   toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),
 
   setRepeat: (repeat) => set({ repeat }),
@@ -122,8 +124,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   moveInQueue: (from, to) =>
     set((s) => {
       const q = [...s.queue];
-      if (from < 0 || to < 0 || from >= q.length || to >= q.length)
-        return {};
+      if (from < 0 || to < 0 || from >= q.length || to >= q.length) return {};
       const [item] = q.splice(from, 1);
       q.splice(to, 0, item);
       let ci = s.currentIndex;

@@ -1,4 +1,4 @@
-// src/screens/Navigation/SearchScreen.tsx
+﻿// src/screens/Navigation/SearchScreen.tsx
 import React, {
   useCallback,
   useEffect,
@@ -24,15 +24,16 @@ import Svg, { Path } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { vars } from "nativewind";
 
-import { useTheme } from "../core/hooks/useTheme";
-import TopStatusGlass from "./TopStatusGlass";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { showToast } from "../core/utils/toast";
+import { useTheme } from "../../../core/hooks/useTheme";
+import Header from "../../Header";
+import TopStatusGlass from "../../TopStatusGlass";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { showToast } from "../../../core/utils/toast";
 
-import { MUSIC_VIDEOS, MusicVideo } from "../core/data/musicVideos";
-import { useVideoStore } from "../core/stores/videoStore";
+import { MUSIC_VIDEOS, MusicVideo } from "../../../core/data/musicVideos";
+import { useVideoStore } from "../../../core/stores/videoStore";
 
 const DEFAULT_COLORS = {
   background: "#000000",
@@ -43,9 +44,9 @@ const DEFAULT_COLORS = {
   primary: "#f92c47",
 };
 
-const SEARCH_ICON = require("../../assets/images/search.png");
-const MORE_ICON = require("../../assets/apple/moreicon.png");
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
+const SEARCH_ICON = require("../../../../assets/images/search.png");
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
 
 const STORAGE_RECENT = "@search_recent_songs";
 const IDLE_OFFSET = 65;
@@ -71,13 +72,13 @@ const EMPTY_RECENT: any[] = [];
 
 type SearchResult =
   | {
-      type: "song";
-      data: any;
-    }
+    type: "song";
+    data: any;
+  }
   | {
-      type: "video";
-      data: MusicVideo;
-    };
+    type: "video";
+    data: MusicVideo;
+  };
 
 const VIDEO_KEYWORDS = [
   "video",
@@ -165,7 +166,7 @@ export default function SearchScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
- const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [recentSearches, setRecentSearches] = useState<any[]>(EMPTY_RECENT);
 
   // --- Song popup state ---
@@ -411,8 +412,8 @@ export default function SearchScreen() {
 
       const list = hasQuery
         ? searchResults
-            .filter((result) => result.type === "song")
-            .map((result) => result.data)
+          .filter((result) => result.type === "song")
+          .map((result) => result.data)
         : recentSearches;
 
       const index = list.findIndex(
@@ -532,7 +533,7 @@ export default function SearchScreen() {
 
   // --- Animations ---
   const backIconOpacity = useRef(new Animated.Value(0)).current;
-
+  const scrollY = useRef(new Animated.Value(0)).current;
   const backIconScale = useRef(new Animated.Value(0.8)).current;
 
   const searchOffset = useRef(new Animated.Value(IDLE_OFFSET)).current;
@@ -609,7 +610,7 @@ export default function SearchScreen() {
                     numberOfLines={1}
                     className="mt-[1px] text-[13px] font-normal font-sans text-muted"
                   >
-                    Music Video • {video.artist || "Unknown Artist"}
+                    Music Video â€¢ {video.artist || "Unknown Artist"}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -664,7 +665,7 @@ export default function SearchScreen() {
                   numberOfLines={1}
                   className="mt-[1px] text-[13px] font-normal font-sans text-muted"
                 >
-                  Song • {song?.artist || "Unknown Artist"}
+                  Song â€¢ {song?.artist || "Unknown Artist"}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -746,7 +747,7 @@ export default function SearchScreen() {
                   numberOfLines={1}
                   className="mt-[1px] text-[13px] font-normal font-sans text-muted"
                 >
-                  {isVideo ? "Music Video" : "Song"} •{" "}
+                  {isVideo ? "Music Video" : "Song"} â€¢{" "}
                   {data?.artist || "Unknown Artist"}
                 </Text>
               </View>
@@ -828,7 +829,7 @@ export default function SearchScreen() {
                     numberOfLines={1}
                     className="mt-[2px] text-[13px] font-sans text-muted"
                   >
-                    Music Video • {video.artist || "Unknown Artist"}
+                    Music Video â€¢ {video.artist || "Unknown Artist"}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -896,41 +897,17 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-background" style={themeVars}>
-      {/* Title row */}
-      {!isSearching && (
-        <View
-          className="absolute left-0 right-0 top-0 z-[5] flex-row items-center justify-between px-[16px] pb-[8px]"
-          style={{
-            paddingTop: insets.top + 8,
-          }}
-        >
-          <Text className="text-[34px] font-extrabold font-sans tracking-[-0.5px] text-content">
-            Search
-          </Text>
-
-          <TouchableOpacity
-            className="h-[44px] w-[44px] items-center justify-center gap-[3px] rounded-full border-hairline border-line bg-surface"
-            activeOpacity={0.7}
-            onPress={() => {
-              // Add your menu action here.
-            }}
-          >
-            <View className="h-[4px] w-[4px] rounded-full bg-content" />
-            <View className="h-[4px] w-[4px] rounded-full bg-content" />
-            <View className="h-[4px] w-[4px] rounded-full bg-content" />
-          </TouchableOpacity>
-        </View>
-      )}
-
       {/* Search bar */}
       <View
         className="absolute left-0 right-0 z-10 px-[16px]"
         style={{
           top: insets.top + 10,
+          pointerEvents: "box-none",
         }}
       >
         <Animated.View
           style={{
+            pointerEvents: "box-none",
             transform: [
               {
                 translateY: searchOffset,
@@ -938,9 +915,15 @@ export default function SearchScreen() {
             ],
           }}
         >
-          <View
+                 <View
             className="h-[54px] flex-row items-center rounded-[12px] bg-surface px-[16px]"
-            style={SEARCH_BAR_SHADOW}
+            style={[
+              SEARCH_BAR_SHADOW,
+              {
+                borderWidth: 0.8,
+                borderColor: COLORS.border,
+              },
+            ]}
           >
             {isSearching && (
               <View className="mr-[10px]">
@@ -965,11 +948,10 @@ export default function SearchScreen() {
                 </Animated.View>
               </View>
             )}
-
             <TextInput
               ref={searchInputRef}
               className="flex-1 py-0 text-[17px] font-normal font-sans text-content"
-              placeholder="Artists, Songs, Albums, Videos..."
+              placeholder="Artists, Songs, Lyrics and more "
               placeholderTextColor={COLORS.textSecondary}
               value={query}
               onChangeText={setQuery}
@@ -981,7 +963,6 @@ export default function SearchScreen() {
               autoCapitalize="none"
               selectionColor={COLORS.primary}
             />
-
             {isSearching && query.length > 0 && (
               <TouchableOpacity onPress={clearInput} hitSlop={HIT_SLOP}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -996,19 +977,15 @@ export default function SearchScreen() {
               </TouchableOpacity>
             )}
 
-            {!isSearching && (
-              <Image
-                source={SEARCH_ICON}
-                className="ml-[8px] h-[20px] w-[20px]"
-                resizeMode="contain"
-                style={{
-                  tintColor: COLORS.textSecondary,
-                }}
-              />
-            )}
+             
           </View>
         </Animated.View>
       </View>
+
+      {/* Header: placed after the search bar so it receives taps */}
+      {!isSearching && (
+        <Header title="Search" scrollY={scrollY} showBack={false} />
+      )}
 
       {/* Results / recents */}
       {isSearching && (

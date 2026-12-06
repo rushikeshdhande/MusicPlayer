@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 //  src/screens/PlaylistsScreen.tsx
 // ============================================================
 import React, { useCallback, useMemo, useState } from "react";
@@ -24,18 +24,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { showToast } from "../core/utils/toast";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { showToast } from "../../../core/utils/toast";
 import LibraryPageHeaders from "./LibraryPageHeaders";
-import { UserPlaylistIcon } from "../icons/Icons";
+import { UserPlaylistIcon } from "../../../icons/Icons";
 
 // Assets (only assets this screen still needs directly)
-const LIST_ICON = require("../../assets/images/list.png");
-const FAVOURITE_HERO = require("../../assets/images/favouritepageimage.png");
-const CREATE_PLAYLIST_ICON = require("../../assets/icons/createplaylisticona.png");
-const MORE_ICON = require("../../assets/apple/moreicon.png");
-const CAMERA_ICON = require("../../assets/icons/cameraicon.png");
+const LIST_ICON = require("../../../../assets/images/list.png");
+const FAVOURITE_HERO = require("../../../../assets/images/favouritepageimage.png");
+const CREATE_PLAYLIST_ICON = require("../../../../assets/icons/createplaylisticona.png");
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
+const CAMERA_ICON = require("../../../../assets/icons/cameraicon.png");
 
 const FONT = "sans-serif";
 const STORAGE_PLAYLISTS = "@library_playlists";
@@ -210,7 +210,7 @@ const savePlaylists = useCallback(async (next: Playlist[]) => {
         break;
     }
 
-    // ✅ Pinned playlists always float to the top
+    // âœ… Pinned playlists always float to the top
     list.sort((a, b) => {
       const ap = a.pinned ? 1 : 0;
       const bp = b.pinned ? 1 : 0;
@@ -363,7 +363,7 @@ const createPlaylist = async () => {
   }
 };
 
-  // ---------- Long press → open action sheet ----------
+  // ---------- Long press â†’ open action sheet ----------
   const openActionSheet = (pl: Playlist) => {
     setSelectedPlaylist(pl);
     setActionSheetOpen(true);
@@ -587,7 +587,7 @@ const handleToggleFavourite = async () => {
                       active && { color: COLORS.text },
                     ]}
                   >
-                    {active ? "✓" : ""}
+                    {active ? "âœ“" : ""}
                   </Text>
                   <Text
                     style={[
@@ -641,7 +641,7 @@ const handleToggleFavourite = async () => {
                       active && { color: COLORS.text },
                     ]}
                   >
-                    {active ? "✓" : ""}
+                    {active ? "âœ“" : ""}
                   </Text>
                   <Text
                     style={[
@@ -782,7 +782,7 @@ const handleToggleFavourite = async () => {
                     onPress={() => setCreateOpen(false)}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    <Text style={styles.crossIcon}>✕</Text>
+                    <Text style={styles.crossIcon}>âœ•</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -793,7 +793,7 @@ const handleToggleFavourite = async () => {
                     {creating ? (
                       <ActivityIndicator color={COLORS.primary} size="small" />
                     ) : (
-                      <Text style={styles.checkIcon}>✓</Text>
+                      <Text style={styles.checkIcon}>âœ“</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -876,7 +876,7 @@ const handleToggleFavourite = async () => {
                 onPress={handleRemoveCover}
               >
                 <Text style={[styles.imageOptionText, { color: "#E53935" }]}>
-                  ⌫ Remove image
+                  âŒ« Remove image
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -895,7 +895,7 @@ const handleToggleFavourite = async () => {
 }
 
 // ============================================================
-// Styles (headers styles removed — now live in LibraryPageHeaders)
+// Styles (headers styles removed â€” now live in LibraryPageHeaders)
 // ============================================================
 const createStyles = (C: any) =>
   StyleSheet.create({

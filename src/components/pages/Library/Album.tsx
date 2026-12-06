@@ -1,4 +1,4 @@
-// src/screens/AlbumScreen.tsx
+﻿// src/screens/AlbumScreen.tsx
 import React, {
   useCallback,
   useEffect,
@@ -28,30 +28,30 @@ import {
   resolveDisplayArtist,
   
   UNKNOWN_ARTIST,
-} from "../core/utils/cleanSiteName";
-import { resolveArtistName } from "../core/utils/resolveArtist";   // ← Home.tsx uses this
-import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
-import { useTheme } from "../core/hooks/useTheme";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { useMediaScanner } from "../core/hooks/useMediaScanner";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { showToast } from "../core/utils/toast";
-import { PlayIcon, ShuffleIcon } from "../icons/Icons";
+} from "../../../core/utils/cleanSiteName";
+import { resolveArtistName } from "../../../core/utils/resolveArtist";   // â† Home.tsx uses this
+import { REMOTE_ALBUMS } from "../../../core/services/api/remoteAlbums";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { useMediaScanner } from "../../../core/hooks/useMediaScanner";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { showToast } from "../../../core/utils/toast";
+import { PlayIcon, ShuffleIcon } from "../../../icons/Icons";
 
-// ✅ Shared header (top bar + title + search)
+// âœ… Shared header (top bar + title + search)
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
-// ✅ Shared centered loader
-import { ScreenLoader } from "./Loader";
+// âœ… Shared centered loader
+import { ScreenLoader } from "../../Loader";
 
 import {
   AudioTags,
   getCachedTags,
   hasCachedTags,
   readAndCacheTags,
-} from "../core/services/audioTags/tagService";
-// } from "../core/services/audioTags/tagService";
+} from "../../../core/services/audioTags/tagService";
+// } from "../../../core/services/audioTags/tagService";
 
 const FONT = "sans-serif";
 const ACTION_RADIUS = 26;
@@ -60,15 +60,15 @@ const ACTION_HEIGHT = 52;
 const H_PAD = 12;
 const GAP = 12;
 
-// ── Spacing + sheet settings (tweak these numbers) ─────────────────
-// Same gap is used for: Albums title → search → Play/Shuffle buttons.
+// â”€â”€ Spacing + sheet settings (tweak these numbers) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Same gap is used for: Albums title â†’ search â†’ Play/Shuffle buttons.
 const SECTION_GAP = 14;
 const SHEET_RADIUS = 28;
 const SHEET_ROW_HEIGHT = 56;
 
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
-const LIST_ICON = require("../../assets/images/list.png");
-const MORE_ICON = require("../../assets/apple/moreicon.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
+const LIST_ICON = require("../../../../assets/images/list.png");
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
 
 const UNKNOWN_ALBUM = "Untitled Album";
 
@@ -85,7 +85,7 @@ const MODAL_EXTRA: any =
 const EMPTY_SONGS: any[] = [];
 const EMPTY_FAVS: any[] = [];
 
-// ── Filter / sort definitions ──────────────────────────────────────
+// â”€â”€ Filter / sort definitions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 type FilterKey = "all" | "favourites";
 type SortKey = "title" | "recent" | "artist" | "newest" | "oldest";
 type MenuKey = "filter" | "sort";
@@ -108,7 +108,7 @@ const SORT_OPTIONS: MenuOption<SortKey>[] = [
   { key: "oldest", label: "Oldest First" },
 ];
 
-// ── Name cleaning (cached: same raw string is cleaned only once) ───
+// â”€â”€ Name cleaning (cached: same raw string is cleaned only once) â”€â”€â”€
 const CLEAN_CACHE = new Map<string, string>();
 
 const cleanName = (raw?: string | null, fallback = ""): string => {
@@ -123,7 +123,7 @@ const cleanName = (raw?: string | null, fallback = ""): string => {
         /\b[a-z0-9-]+\.(?:com|net|org|in|co|se|pk|info|me|cc|xyz|live|fm|io|app|tv|club|site|online)\b/gi,
         " ",
       )
-      .replace(/[\s_\-–—|:@~•·]+/g, " ")
+      .replace(/[\s_\-â€“â€”|:@~â€¢Â·]+/g, " ")
       .trim();
     if (CLEAN_CACHE.size > 5000) CLEAN_CACHE.clear();
     CLEAN_CACHE.set(str, out);
@@ -170,7 +170,7 @@ const shuffleArray = <T,>(arr: T[]): T[] => {
   return a;
 };
 
-// ── Date helpers (used by Recently Added / Newest / Oldest) ────────
+// â”€â”€ Date helpers (used by Recently Added / Newest / Oldest) â”€â”€â”€â”€â”€â”€â”€â”€
 const songAddedAt = (s: any): number => {
   const raw =
     s?.dateAdded ??
@@ -181,7 +181,7 @@ const songAddedAt = (s: any): number => {
     0;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return 0;
-  return n < 1e11 ? n * 1000 : n; // seconds → ms
+  return n < 1e11 ? n * 1000 : n; // seconds â†’ ms
 };
 
 const parseYear = (v: any): number => {
@@ -193,7 +193,7 @@ const parseYear = (v: any): number => {
 const releaseStamp = (a: AlbumItem): number =>
   a.year > 0 ? Date.UTC(a.year, 0, 1) : a.addedAt;
 
-// ── Sorting ────────────────────────────────────────────────────────
+// â”€â”€ Sorting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const byName = (a: AlbumItem, b: AlbumItem) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
@@ -216,7 +216,7 @@ const COMPARATORS: Record<SortKey, (a: AlbumItem, b: AlbumItem) => number> = {
     byName(a, b),
 };
 
-// ── Favourites helper ──────────────────────────────────────────────
+// â”€â”€ Favourites helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Accepts a Set, an array of ids / song objects, or an { [id]: true } map.
 const toIdSet = (src: any): Set<string> => {
   const out = new Set<string>();
@@ -233,7 +233,7 @@ const toIdSet = (src: any): Set<string> => {
   return out;
 };
 
-// ── Theme-aware default album artwork ──────────────────────────────
+// â”€â”€ Theme-aware default album artwork â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const DefaultAlbumArt = React.memo(function DefaultAlbumArt({
   size,
   radius = 10,
@@ -272,14 +272,14 @@ const DefaultAlbumArt = React.memo(function DefaultAlbumArt({
         <Text
           style={{ color: textColor, fontSize: size * 0.4, fontWeight: "700" }}
         >
-          ♪
+          â™ª
         </Text>
       )}
     </View>
   );
 });
 
-// ── Safe album image — falls back to default when URI is broken ────
+// â”€â”€ Safe album image â€” falls back to default when URI is broken â”€â”€â”€â”€
 const SafeAlbumImage = React.memo(function SafeAlbumImage({
   uri,
   size,
@@ -314,7 +314,7 @@ const SafeAlbumImage = React.memo(function SafeAlbumImage({
   );
 });
 
-// ── Album card (memoized: only re-renders when ITS data changes) ───
+// â”€â”€ Album card (memoized: only re-renders when ITS data changes) â”€â”€â”€
 interface AlbumCardProps {
   item: AlbumItem;
   width: number;
@@ -392,8 +392,8 @@ const ItemSeparator = React.memo(function ItemSeparator() {
   return <View style={styles.rowSeparator} />;
 });
 
-// ── Bottom sheet — rendered in a Modal so it is ALWAYS the top layer
-//    (above header, mini player, tab bar…). Transparent: no dim overlay.
+// â”€â”€ Bottom sheet â€” rendered in a Modal so it is ALWAYS the top layer
+//    (above header, mini player, tab barâ€¦). Transparent: no dim overlay.
 interface BottomSheetProps<T extends string> {
   visible: boolean;
   title: string;
@@ -509,7 +509,7 @@ function BottomSheet<T extends string>({
   );
 }
 
-// ── Sheet host ─────────────────────────────────────────────────────
+// â”€â”€ Sheet host â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Owns the open/closed state, so opening/closing a sheet never
 // re-renders the album grid (that was the main cause of the lag).
 interface SheetHostHandle {
@@ -616,7 +616,7 @@ export default function AlbumScreen() {
   const CARD_W = (winW - H_PAD * 2 - GAP) / 2;
 
   const songs = useMediaStore((s) => s.songs ?? EMPTY_SONGS);
-  // ⚠️ Favourites: reads the first of these fields that exists in your
+  // âš ï¸ Favourites: reads the first of these fields that exists in your
   // media store. Rename to match your store if yours is different.
   const favSource = useMediaStore(
     (s: any) =>
@@ -652,17 +652,17 @@ export default function AlbumScreen() {
     [favSet],
   );
 
-  // Header icons just poke the sheet host — no screen re-render.
+  // Header icons just poke the sheet host â€” no screen re-render.
   const headerActions = useMemo(
     () => [
-      // List icon → "Filter By" sheet
+      // List icon â†’ "Filter By" sheet
       {
         key: "filter",
         icon: LIST_ICON,
         iconStyle: { width: 23, height: 20 },
         onPress: () => sheetRef.current?.toggle("filter"),
       },
-      // More icon (far right) → "Sort By" sheet
+      // More icon (far right) â†’ "Sort By" sheet
       {
         key: "more",
         icon: MORE_ICON,
@@ -673,7 +673,7 @@ export default function AlbumScreen() {
     [],
   );
 
-  // ✅ Boot minimum — forced visible time on mount.
+  // âœ… Boot minimum â€” forced visible time on mount.
   const [bootMinDone, setBootMinDone] = useState(false);
   useEffect(() => {
     if (MIN_BOOT_LOADER_MS <= 0) {
@@ -705,7 +705,7 @@ export default function AlbumScreen() {
     };
   }, []);
 
-  // ── Initial scan ────────────────────────────────────────────────────
+  // â”€â”€ Initial scan â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     if (initialScanStarted.current) return;
     initialScanStarted.current = true;
@@ -725,7 +725,7 @@ export default function AlbumScreen() {
     if (songs.length > 0) setScanning(false);
   }, [songs.length]);
 
-  // ── Read ID3 tags in parallel ───────────────────────────────────────
+  // â”€â”€ Read ID3 tags in parallel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     if (songs.length === 0) return;
 
@@ -774,7 +774,7 @@ export default function AlbumScreen() {
           } catch {
             batch[s.id] = {};
           }
-          // ✅ Time-based flush: regrouping all albums on every 10 songs
+          // âœ… Time-based flush: regrouping all albums on every 10 songs
           //    was freezing the UI while tags were loading.
           if (Date.now() - lastFlush > TAG_FLUSH_MS) flush();
         }
@@ -808,7 +808,7 @@ export default function AlbumScreen() {
     return () => clearTimeout(t);
   }, [songs.length, tagsReady]);
 
-  // ── Group songs → albums (unsorted; sorting happens below) ────────
+  // â”€â”€ Group songs â†’ albums (unsorted; sorting happens below) â”€â”€â”€â”€â”€â”€â”€â”€
   const albums = useMemo<AlbumItem[]>(() => {
     const map = new Map<string, AlbumItem>();
 
@@ -866,7 +866,7 @@ export default function AlbumScreen() {
     return Array.from(map.values());
   }, [songs, artworkMap, tagData]);
 
-  // ── Filter (Filter By) → search → sort (Sort By) ───────────────────
+  // â”€â”€ Filter (Filter By) â†’ search â†’ sort (Sort By) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const filteredAlbums = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list = albums;
@@ -926,7 +926,7 @@ export default function AlbumScreen() {
       nav.navigate("AlbumDetails", {
         albumName: item.name,
         songIds: item.songs.map((s: any) => s.id),
-        // ✅ pass the currently resolved art so the details
+        // âœ… pass the currently resolved art so the details
         //    screen paints instantly instead of flashing default
         artwork: item.artwork,
       });
@@ -934,7 +934,7 @@ export default function AlbumScreen() {
     [nav],
   );
 
-  // ── Row item (stable identity → FlatList doesn't redo every cell) ──
+  // â”€â”€ Row item (stable identity â†’ FlatList doesn't redo every cell) â”€â”€
   const renderAlbum = useCallback(
     ({ item }: { item: AlbumItem }) => (
       <AlbumCard
@@ -1062,7 +1062,7 @@ export default function AlbumScreen() {
 
       <ScreenLoader visible={showLoading} />
 
-      {/* Filter By + Sort By sheets (Modal → always on top) */}
+      {/* Filter By + Sort By sheets (Modal â†’ always on top) */}
       <SheetHost
         ref={sheetRef}
         filter={filter}
@@ -1086,7 +1086,7 @@ const styles = StyleSheet.create({
   },
   rowSeparator: { height: 18 },
   headerSection: { paddingHorizontal: 12, paddingTop: 0 },
-  // Same gap as Albums title → search input.
+  // Same gap as Albums title â†’ search input.
   actionRow: { flexDirection: "row", marginTop: SECTION_GAP, marginBottom: 16 },
   actionBtn: {
     flex: 1,
@@ -1142,7 +1142,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // ── Bottom sheet ───────────────────────────────────────────────────
+  // â”€â”€ Bottom sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   sheet: {
     position: "absolute",
     left: 0,

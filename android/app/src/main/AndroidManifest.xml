@@ -49,7 +49,7 @@
       </intent-filter>
       <intent-filter android:autoVerify="true" data-generated="true">
         <action android:name="android.intent.action.VIEW"/>
-        <data android:scheme="https" android:host="music-rushi.vercel.app" android:pathPrefix="/in/"/>
+        <data android:scheme="https" android:host="rushikeshdhande.in" android:pathPrefix="/in/"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>

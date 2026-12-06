@@ -1,4 +1,4 @@
-// src/screens/ArtistDetailsScreen.tsx
+﻿// src/screens/ArtistDetailsScreen.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -23,31 +23,31 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { useArtistStore } from "../core/stores/artistStore";
-import { useId3Tags } from "../core/hooks/useId3Tags";
-import { PlayIcon, ShuffleIcon } from "../icons/Icons";
-import { showToast } from "../core/utils/toast";
-import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { useArtistStore } from "../../../core/stores/artistStore";
+import { useId3Tags } from "../../../core/hooks/useId3Tags";
+import { PlayIcon, ShuffleIcon } from "../../../icons/Icons";
+import { showToast } from "../../../core/utils/toast";
+import { REMOTE_ALBUMS } from "../../../core/services/api/remoteAlbums";
 import {
   resolveArtistName,
   cleanSiteName,
   UNKNOWN_ARTIST,
-} from "../core/utils/cleanArtistName";
+} from "../../../core/utils/cleanArtistName";
 
-// ✅ Star icons
-const STAR_ON = require("../../assets/images/favouritedsong.png");
-const STAR_OFF = require("../../assets/images/favourite.png");
+// âœ… Star icons
+const STAR_ON = require("../../../../assets/images/favouritedsong.png");
+const STAR_OFF = require("../../../../assets/images/favourite.png");
 
-const MORE_ICON = require("../../assets/apple/moreicon.png");
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
 const FONT = "sans-serif";
 const UNKNOWN_ALBUM = "Untitled Album";
 
-// ─── Grid layout ─────────────────────────────────────────────────────
+// â”€â”€â”€ Grid layout â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
 const GRID_COLS = 2;
 const GRID_PAD = 12;
@@ -55,7 +55,7 @@ const GRID_GAP = 12;
 const CARD_W =
   (SCREEN_W - GRID_PAD * 2 - GRID_GAP * (GRID_COLS - 1)) / GRID_COLS;
 
-// ─── Sort options ────────────────────────────────────────────────────
+// â”€â”€â”€ Sort options â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 type SortMode = "title" | "recent" | "newest" | "oldest";
 const SORT_OPTIONS: { id: SortMode; label: string }[] = [
   { id: "title", label: "Title" },
@@ -64,7 +64,7 @@ const SORT_OPTIONS: { id: SortMode; label: string }[] = [
   { id: "oldest", label: "Oldest First" },
 ];
 
-// ─── Module-level artwork cache ─────────────────────────────────────
+// â”€â”€â”€ Module-level artwork cache â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const ART_CACHE_KEY = "@artist_details_art_cache_v1";
 const artCache: Record<string, string> = {};
 let artCacheLoaded = false;
@@ -99,7 +99,7 @@ const persistArtCache = () => {
   }, 1200);
 };
 
-// ✅ Music-note SVG placeholder
+// âœ… Music-note SVG placeholder
 const ArtistPlaceholder = ({
   color = "#f92c47",
   size = 24,
@@ -200,7 +200,7 @@ export default function ArtistDetailsScreen() {
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [menuVisible, setMenuVisible] = useState(false);
 
-  // ── Bottom Sheet Animation Values (Smooth, No Bounce) ──
+  // â”€â”€ Bottom Sheet Animation Values (Smooth, No Bounce) â”€â”€
   const translateYAnim = useRef(new Animated.Value(SCREEN_H)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -359,7 +359,7 @@ export default function ArtistDetailsScreen() {
 
     return indexed.map((x) => x.song);
   }, [songs, artistName, sortMode, tagData]);
-  // ✅ Extract the first available artwork from the artist's songs
+  // âœ… Extract the first available artwork from the artist's songs
   const heroArt = useMemo(() => {
     for (const song of artistSongs) {
       const id = song.id || song._id;
@@ -513,7 +513,7 @@ const renderSong = ({ item }: { item: any }) => {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      {/* ✅ Floating header — back (left) · ★ · ⋮ (right) */}
+      {/* âœ… Floating header â€” back (left) Â· â˜… Â· â‹® (right) */}
       <LibraryPageHeaders
         colors={headerColors}
         topInset={0}
@@ -561,7 +561,7 @@ const renderSong = ({ item }: { item: any }) => {
         ListHeaderComponent={
           <View>
             <View style={styles.hero}>
-              {/* ✅ Use artist's song image instead of placeholder */}
+              {/* âœ… Use artist's song image instead of placeholder */}
               <View
                 style={[
                   styles.artistImgWrap,
@@ -624,7 +624,7 @@ const renderSong = ({ item }: { item: any }) => {
         }
       />
 
-      {/* ─── Sort By — bottom sheet (Smooth animated slide) ─────────────── */}
+      {/* â”€â”€â”€ Sort By â€” bottom sheet (Smooth animated slide) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <Modal
         visible={menuVisible}
         transparent
@@ -685,7 +685,7 @@ const renderSong = ({ item }: { item: any }) => {
                         fontWeight: "700",
                       }}
                     >
-                      ✓
+                      âœ“
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -783,7 +783,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT,
   },
 
-  // ── Sort bottom sheet ─────────────────────────────────────────────
+  // â”€â”€ Sort bottom sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   sheetRoot: { flex: 1, justifyContent: "flex-end" },
   sortSheet: {
     borderTopLeftRadius: 24,

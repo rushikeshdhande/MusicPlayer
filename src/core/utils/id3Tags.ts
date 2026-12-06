@@ -1,13 +1,11 @@
+// src/core/utils/id3Tags.ts
 import * as FileSystem from "expo-file-system/legacy";
 
-/**
- * Reads song info (title / artist / album = movie) from the ID3 tag at the
- * start of an MP3 file. Place this file at: src/utils/id3Tags.ts
- */
 export type SongTags = {
   title?: string;
   artist?: string;
   album?: string;
+  lyrics?: string; // <-- ADDED
 };
 
 export const isUnknownArtist = (a?: string | null): boolean => {
@@ -160,7 +158,7 @@ export const readId3Tags = async (uri: string): Promise<SongTags> => {
     const b64 = await FileSystem.readAsStringAsync(uri, {
       encoding: FileSystem.EncodingType.Base64,
       position: 0,
-      length: 131072,
+      length: 262144, // Increased size slightly to accommodate larger lyrics blocks
     });
     const bytes = base64ToBytes(b64);
 
@@ -171,11 +169,15 @@ export const readId3Tags = async (uri: string): Promise<SongTags> => {
     if (!artist || isUnknownArtist(artist)) {
       artist = readId3Frame(bytes, ["TPE2", "TP2"]);
     }
+    
+    // Read Lyrics (USLT = Unsynchronized, SYLT = Synchronized)
+    const lyrics = readId3Frame(bytes, ["USLT", "ULT", "SYLT", "SLT"]);
 
     return {
       title: title && title.trim() ? title.trim() : undefined,
       artist: artist && !isUnknownArtist(artist) ? artist : undefined,
       album: album && album.trim() ? album.trim() : undefined,
+      lyrics: lyrics && lyrics.trim() ? lyrics.trim() : undefined,
     };
   } catch {
     return {};

@@ -1,4 +1,4 @@
-import React, {
+﻿import React, {
   useCallback,
   useEffect,
   useMemo,
@@ -20,16 +20,16 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { showToast } from "../core/utils/toast";
-import { PlayIcon, ShuffleIcon } from "../icons/Icons";
-import { MUSIC_VIDEOS, MusicVideo } from "../core/data/musicVideos";
-import { useVideoStore } from "../core/stores/videoStore";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { showToast } from "../../../core/utils/toast";
+import { PlayIcon, ShuffleIcon } from "../../../icons/Icons";
+import { MUSIC_VIDEOS, MusicVideo } from "../../../core/data/musicVideos";
+import { useVideoStore } from "../../../core/stores/videoStore";
 
 import LibraryPageHeaders from "./LibraryPageHeaders";
 
 const FONT = "sans-serif";
-const LIST_ICON = require("../../assets/images/list.png");
+const LIST_ICON = require("../../../../assets/images/list.png");
 
 const ACTION_RADIUS = 26;
 const ACTION_HEIGHT = 52;
@@ -90,7 +90,7 @@ export default function MusicVideosScreen() {
   const loadFavs = useVideoStore((s) => s.loadFavs);
   const playQueue = useVideoStore((s) => s.playQueue);
 
-  // ✅ Add these actions to your videoStore if not already present
+  // âœ… Add these actions to your videoStore if not already present
   const pinVideo = useVideoStore((s: any) => s.pinVideo);
   const downloadVideo = useVideoStore((s: any) => s.downloadVideo);
   const deleteFromLibrary = useVideoStore((s: any) => s.deleteFromLibrary);
@@ -244,7 +244,7 @@ export default function MusicVideosScreen() {
         case "share":
           await Share.share({
             title: video.title,
-            message: `${video.title} — ${video.artist}\n${video.url}`,
+            message: `${video.title} â€” ${video.artist}\n${video.url}`,
           });
           break;
 
@@ -284,7 +284,7 @@ export default function MusicVideosScreen() {
           selected && { color: COLORS.text },
         ]}
       >
-        {selected ? "✓" : ""}
+        {selected ? "âœ“" : ""}
       </Text>
 
       <Text

@@ -12,6 +12,7 @@ import {
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as Sentry from "@sentry/react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { ScrollView } from "react-native";
 import {
   View,
   Text,
@@ -41,30 +42,30 @@ import { RootStackParamList, TabParamList } from "../core/navigation/types";
 import { APP_FONT_FAMILY } from "../core/utils/globalFont";
 import { RadioIcon, SearchIcon } from "../icons/Icons";
 import { navigationIntegration } from "../core/navigation/sentryNavigation";
-import HomeScreen from "./Home";
-import NewScreen from "./NewScreen";
-import RadioScreen from "./RadioScreen";
-import SearchScreen from "./SearchScreen";
-import SongsScreen from "./Song";
-import SettingsScreen from "./Settings";
-import QueueScreen from "./Queue";
-import FavouriteSongsScreen from "./FavouriteSongs";
-import PlaylistsScreen from "./Playlist";
-import PlaylistDetailsScreen from "./PlaylistDetails";
-import YourEssentialsScreen from "./YourEssentials";
-import LibraryScreen from "./Library";
-import AccountScreen from "./Account";
-import MusicVideosScreen from "./Video";
-import AlbumScreen from "./Album";
-import AlbumDetailsScreen from "./AlbumDetails";
-import ArtistsScreen from "./Artist";
-import ArtistDetailsScreen from "./ArtistDetails";
-import ReplayScreen from "./ReplayScreen";
+import HomeScreen from "./pages/Home/Home";
+import NewScreen from "./pages/New/NewScreen";
+import RadioScreen from "./pages/Redio/RadioScreen";
+import SearchScreen from "./pages/Search/SearchScreen";
+import SongsScreen from "./pages/Library/Song";
+import SettingsScreen from "./pages/Library/settings/Settings";
+import QueueScreen from "./pages/Player/Queue";
+import FavouriteSongsScreen from "./pages/Library/FavouriteSongs";
+import PlaylistsScreen from "./pages/Library/Playlist";
+import PlaylistDetailsScreen from "./pages/Library/PlaylistDetails";
+import YourEssentialsScreen from "./pages/Home/YourEssentials";
+import LibraryScreen from "./pages/Library/Library";
+import AccountScreen from "./pages/Library/settings/Account";
+import MusicVideosScreen from "./pages/Library/Video";
+import AlbumScreen from "./pages/Library/Album";
+import AlbumDetailsScreen from "./pages/Library/AlbumDetails";
+import ArtistsScreen from "./pages/Library/Artist";
+import ArtistDetailsScreen from "./pages/Library/ArtistDetails";
+import ReplayScreen from "./pages/Home/ReplayScreen";
 // ✅ FIX: Static import for the fullscreen player instead of dynamic require()
-import { FullscreenPlayer } from "./Fullscreen";
+import { FullscreenPlayer } from "./pages/Player/Fullscreen";
 
-import MiniPlayer from "./MiniPlayer";
-import VideoPlayerHost from "./VideoPlayerHost";
+import MiniPlayer from "./pages/Player/MiniPlayer";
+import VideoPlayerHost from "./pages/Library/VideoPlayerHost";
 import { useTheme } from "../core/hooks/useTheme";
 import { useSettingsStore } from "../core/stores/settingsStore";
 import { useMediaStore } from "../core/stores/mediaStore";
@@ -80,7 +81,7 @@ import {
   findAlbumForSong,
 } from "../core/services/api/remoteAlbums";
 import { refreshRemoteAlbums } from "../core/services/api/remoteCatalog";
-void SplashScreen.preventAutoHideAsync().catch(() => {});
+void SplashScreen.preventAutoHideAsync().catch(() => { });
 
 const BlurView = ExpoBlur.BlurView;
 const BlurTargetView: React.ComponentType<any> | undefined = (ExpoBlur as any)
@@ -181,63 +182,63 @@ const TAB_ITEMS: {
   style: NavItemStyle;
   icon: (color: string, size: number) => React.ReactNode;
 }[] = [
-  {
-    name: "Home",
-    label: "Home",
-    tabIndex: 0,
-    style: HOME_STYLE,
-    icon: (c, s) => (
-      <Image
-        source={HOME_ICON_PNG}
-        style={{ width: s, height: s, tintColor: c }}
-        resizeMode="contain"
-        fadeDuration={0}
-      />
-    ),
-  },
-  {
-    name: "New",
-    label: "New",
-    tabIndex: 1,
-    style: NEW_STYLE,
-    icon: (c, s) => (
-      <Image
-        source={GRID_ICON_PNG}
-        style={{ width: s, height: s, tintColor: c }}
-        resizeMode="contain"
-        fadeDuration={0}
-      />
-    ),
-  },
-  {
-    name: "Radio",
-    label: "Radio",
-    tabIndex: 2,
-    style: RADIO_STYLE,
-    icon: (c, s) => <RadioIcon size={s} color={c} />,
-  },
-  {
-    name: "Library",
-    label: "Library",
-    tabIndex: 3,
-    style: LIBRARY_STYLE,
-    icon: (c, s) => (
-      <Image
-        source={LIBRARY_ICON_PNG}
-        style={{ width: s, height: s, tintColor: c }}
-        resizeMode="contain"
-        fadeDuration={0}
-      />
-    ),
-  },
-  {
-    name: "Search",
-    label: "Search",
-    tabIndex: 4,
-    style: SEARCH_STYLE,
-    icon: (c, s) => <SearchIcon size={s} color={c} />,
-  },
-];
+    {
+      name: "Home",
+      label: "Home",
+      tabIndex: 0,
+      style: HOME_STYLE,
+      icon: (c, s) => (
+        <Image
+          source={HOME_ICON_PNG}
+          style={{ width: s, height: s, tintColor: c }}
+          resizeMode="contain"
+          fadeDuration={0}
+        />
+      ),
+    },
+    {
+      name: "New",
+      label: "New",
+      tabIndex: 1,
+      style: NEW_STYLE,
+      icon: (c, s) => (
+        <Image
+          source={GRID_ICON_PNG}
+          style={{ width: s, height: s, tintColor: c }}
+          resizeMode="contain"
+          fadeDuration={0}
+        />
+      ),
+    },
+    {
+      name: "Radio",
+      label: "Radio",
+      tabIndex: 2,
+      style: RADIO_STYLE,
+      icon: (c, s) => <RadioIcon size={s} color={c} />,
+    },
+    {
+      name: "Library",
+      label: "Library",
+      tabIndex: 3,
+      style: LIBRARY_STYLE,
+      icon: (c, s) => (
+        <Image
+          source={LIBRARY_ICON_PNG}
+          style={{ width: s, height: s, tintColor: c }}
+          resizeMode="contain"
+          fadeDuration={0}
+        />
+      ),
+    },
+    {
+      name: "Search",
+      label: "Search",
+      tabIndex: 4,
+      style: SEARCH_STYLE,
+      icon: (c, s) => <SearchIcon size={s} color={c} />,
+    },
+  ];
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -294,7 +295,7 @@ function HomeStackNavigator() {
         component={YourEssentialsScreen}
         options={{ animation: "slide_from_right" }}
       />
-       <HomeStack.Screen
+      <HomeStack.Screen
         name="ReplayScreen"
         component={ReplayScreen}
         options={{ animation: "fade" }} // Fade looks best for this gradient screen
@@ -441,8 +442,8 @@ function TabButton({
   const rippleStyle = useAnimatedStyle(
     (): ViewStyle => ({
       backgroundColor: animatedRippleColor.value,
-      opacity: interpolate(progress.value, [0, 1], [0.4, 0]),
-      transform: [{ scale: interpolate(progress.value, [0, 1], [0.6, 1]) }],
+      opacity: interpolate(progress.value, [0, 1], [0.45, 0]),
+      transform: [{ scale: interpolate(progress.value, [0, 1], [0.5, 1]) }],
     }),
   );
 
@@ -643,6 +644,7 @@ function Tabs() {
 
   const tabNavigationRef = useRef<any>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const tabBarPropsRef = useRef<any>(null);
 
   const blurTargetRef = useRef<any>(null);
   const TargetView: React.ComponentType<any> = BlurTargetView ?? View;
@@ -674,6 +676,17 @@ function Tabs() {
           ...StackActions.popToTop(),
           target: stackState.key,
         });
+      } else {
+        // Already on the tab's first screen → scroll to top
+        const tb = tabBarPropsRef.current;
+        const route = tb?.state?.routes?.find((r: any) => r.name === name);
+        if (route) {
+          tb.navigation.emit({
+            type: "tabPress",
+            target: route.key,
+            canPreventDefault: true,
+          });
+        }
       }
       return;
     }
@@ -686,7 +699,10 @@ function Tabs() {
       <TargetView ref={blurTargetRef} style={{ flex: 1 }} collapsable={false}>
         <Tab.Navigator
           id="MainTabs"
-          tabBar={() => null}
+          tabBar={(props) => {
+            tabBarPropsRef.current = props;
+            return null;
+          }}
           screenListeners={({ navigation }) => {
             tabNavigationRef.current = navigation;
             return {
@@ -735,7 +751,7 @@ export default function RootNavigator() {
   useEffect(() => {
     ScreenOrientation.lockAsync(
       ScreenOrientation.OrientationLock.PORTRAIT_UP,
-    ).catch(() => {});
+    ).catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -858,7 +874,7 @@ export default function RootNavigator() {
 
         try {
           videoId = decodeURIComponent(videoId);
-        } catch {}
+        } catch { }
 
         const index = MUSIC_VIDEOS.findIndex(
           (video) =>
@@ -890,7 +906,7 @@ export default function RootNavigator() {
 
       try {
         id = decodeURIComponent(id);
-      } catch {}
+      } catch { }
 
       if (!navigationRef.isReady()) {
         setTimeout(() => {
@@ -1009,37 +1025,37 @@ export default function RootNavigator() {
   const navTheme =
     theme.mode === "dark"
       ? {
-          ...DarkTheme,
-          colors: {
-            ...DarkTheme.colors,
-            background: theme.background,
-            card: theme.surface,
-            text: theme.text,
-            primary: theme.primary,
-            border: theme.border,
-            notification: theme.primary,
-          },
-        }
+        ...DarkTheme,
+        colors: {
+          ...DarkTheme.colors,
+          background: theme.background,
+          card: theme.surface,
+          text: theme.text,
+          primary: theme.primary,
+          border: theme.border,
+          notification: theme.primary,
+        },
+      }
       : {
-          ...DefaultTheme,
-          colors: {
-            ...DefaultTheme.colors,
-            background: theme.background,
-            card: theme.surface,
-            text: theme.text,
-            primary: theme.primary,
-            border: theme.border,
-            notification: theme.primary,
-          },
-        };
+        ...DefaultTheme,
+        colors: {
+          ...DefaultTheme.colors,
+          background: theme.background,
+          card: theme.surface,
+          text: theme.text,
+          primary: theme.primary,
+          border: theme.border,
+          notification: theme.primary,
+        },
+      };
   return (
     <NavigationContainer
-  ref={navigationRef}
-  theme={navTheme}
-  onReady={() => {
-    navigationIntegration.registerNavigationContainer(navigationRef);
-  }}
->
+      ref={navigationRef}
+      theme={navTheme}
+      onReady={() => {
+        navigationIntegration.registerNavigationContainer(navigationRef);
+      }}
+    >
       <Stack.Navigator id="RootStack" screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={Tabs} />
         <Stack.Screen
@@ -1101,26 +1117,28 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 0,
-    height: 56,
-    borderRadius: 28,
+    height: 58,
+    borderRadius: 90,
     overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderWidth: 0.7,
   },
   glassLayer: {
     ...StyleSheet.absoluteFill,
     borderRadius: 28,
     overflow: "hidden",
   },
+  // styles in navigation.tsx
   tabsLayer: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
+    justifyContent: "center",   // ← spreads 5 tabs evenly
   },
   item: {
-    flex: 1,
+    // flex: 1,   ❌ removed
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 15,       // 👈 keeps "Library" and "Search" from colliding
   },
   iconWrap: {
     alignItems: "center",
@@ -1133,11 +1151,13 @@ const styles = StyleSheet.create({
   },
   effectLayer: {
     ...StyleSheet.absoluteFill,
-    overflow: "hidden",
-    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    // no overflow: "hidden" here, so the circle isn't cropped by the tab
   },
   ripple: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 28,
+    width: 70,
+    height: 70,
+    borderRadius: 900,   // half of the size = perfect circle
   },
 });

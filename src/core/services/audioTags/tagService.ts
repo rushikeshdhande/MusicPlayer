@@ -5,11 +5,11 @@ export interface AudioTags {
   title?: string;
   artist?: string;
   album?: string;
-  albumArtist?: string;   // <-- ADD THIS LINE
-  // ...other fields
+  albumArtist?: string;
+  lyrics?: string; // <-- ADDED
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Module-level tag cache (survives across screens) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Module-level tag cache (survives across screens) ──
 const tagCache = new Map<string, AudioTags>();
 
 export const getCachedTags = (songId: string): AudioTags | undefined =>
@@ -22,7 +22,7 @@ export const setCachedTags = (songId: string, tags: AudioTags): void => {
   tagCache.set(songId, tags);
 };
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Module-level artwork cache (for instant cover display) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Module-level artwork cache (for instant cover display) ──
 const artworkCache = new Map<string, string>();
 
 export const setCachedArtwork = (songId: string, uri: string): void => {
@@ -32,7 +32,7 @@ export const setCachedArtwork = (songId: string, uri: string): void => {
 export const getCachedArtwork = (songId: string): string | undefined =>
   artworkCache.get(songId);
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Base64 Ã¢â€ â€™ bytes Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ── Base64 -> bytes ──
 const B64_CHARS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const B64_LOOKUP = (() => {
@@ -173,7 +173,7 @@ const isUnknownArtist = (a?: string | null): boolean => {
   return /^<?\s*unknown(\s+artist)?\s*>?$/i.test(a.trim());
 };
 
-// Filename fallback Ã¢â‚¬â€ "Artist - Movie.mp3"
+// Filename fallback — "Artist - Movie.mp3"
 const fromFilename = (
   uri: string,
   kind: "album" | "artist",
@@ -189,12 +189,13 @@ const readTagsFromFile = async (uri: string): Promise<AudioTags> => {
     const b64 = await FileSystem.readAsStringAsync(uri, {
       encoding: FileSystem.EncodingType.Base64,
       position: 0,
-      length: 131072,
+      length: 262144, // Increased to catch larger lyrics
     });
     const bytes = base64ToBytes(b64);
     const title = readId3Frame(bytes, ["TIT2", "TT2"]);
     const artist = readId3Frame(bytes, ["TPE1", "TP1"]);
     const album = readId3Frame(bytes, ["TALB", "TAL"]);
+    const lyrics = readId3Frame(bytes, ["USLT", "ULT", "SYLT", "SLT"]);
 
     return {
       title: title && title.trim() ? title.trim() : undefined,
@@ -203,6 +204,7 @@ const readTagsFromFile = async (uri: string): Promise<AudioTags> => {
           ? artist
           : fromFilename(uri, "artist"),
       album: album && album.trim() ? album.trim() : fromFilename(uri, "album"),
+      lyrics: lyrics && lyrics.trim() ? lyrics.trim() : undefined,
     };
   } catch {
     return {};

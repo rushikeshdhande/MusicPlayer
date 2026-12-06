@@ -178,7 +178,7 @@ function Inner() {
 
       {/* DEVELOPMENT SENTRY TEST BUTTON */}
 
-      {__DEV__ && (
+      {/* {__DEV__ && (
         <Pressable
           onPress={testSentry}
           style={{
@@ -203,7 +203,7 @@ function Inner() {
             Test Sentry
           </Text>
         </Pressable>
-      )}
+      )} */}
 
       <OtaUpdater />
 

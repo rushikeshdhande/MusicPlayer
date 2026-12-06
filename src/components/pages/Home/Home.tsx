@@ -2,6 +2,7 @@
 import React, {
   useCallback,
   useEffect,
+   useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,11 +17,14 @@ import {
   Pressable,
   Animated,
   useWindowDimensions,
-  AppState,
   RefreshControl,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useNavigation, useIsFocused } from "@react-navigation/native";
+import {
+  useNavigation,
+  useIsFocused,
+  useScrollToTop,
+} from "@react-navigation/native";
 import Svg, {
   Path,
   Defs,
@@ -30,38 +34,37 @@ import Svg, {
 } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { getColors } from "react-native-image-colors";
-import { useVideoPlayer, VideoView } from "expo-video";
 
-import Header from "./Header";
-import { ScreenLoader } from "./Loader";
-import TopStatusGlass from "./TopStatusGlass";
-import { useTheme } from "../core/hooks/useTheme";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
+import Header from "../../Header";
+import { ScreenLoader } from "../../Loader";
+import TopStatusGlass from "../../TopStatusGlass";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useMediaScanner } from "../core/hooks/useMediaScanner";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { usePlayHistoryStore } from "../core/stores/playHistoryStore";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { useVideoStore } from "../core/stores/videoStore";
-import { useUserStore } from "../core/stores/userStore";
-import { useRadioStore } from "../core/stores/radioStore"; // 👈 Added for Radio
-import { MUSIC_VIDEOS } from "../core/data/musicVideos";
-import { showToast } from "../core/utils/toast";
+import { useMediaScanner } from "../../../core/hooks/useMediaScanner";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { usePlayHistoryStore } from "../../../core/stores/playHistoryStore";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { useVideoStore } from "../../../core/stores/videoStore";
+import { useUserStore } from "../../../core/stores/userStore";
+import { useRadioStore } from "../../../core/stores/radioStore"; // 👈 Added for Radio
+import { MUSIC_VIDEOS } from "../../../core/data/musicVideos";
+import { showToast } from "../../../core/utils/toast";
 import {
   cleanSiteName,
   isUnknownArtist,
   UNKNOWN_ARTIST,
-} from "../core/utils/cleanSiteName";
-import { resolveArtistName } from "../core/utils/resolveArtist";
-import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+} from "../../../core/utils/cleanSiteName";
+import { resolveArtistName } from "../../../core/utils/resolveArtist";
+import { REMOTE_ALBUMS } from "../../../core/services/api/remoteAlbums";
 import {
   startRadioStation,
   toggleRadioPlayback,
   radioSubtitle,
-} from "../core/services/radio/radioPlayer"; // 👈 Added for Radio
+} from "../../../core/services/radio/radioPlayer"; // 👈 Added for Radio
 
-const RADIO_IMAGE = require("../../assets/icons/redio.png"); // 👈 Radio Image
+const RADIO_IMAGE = require("../../../../assets/icons/redio.png"); // ✅ // 👈 Radio Image
 
 const VIDEO_BY_ID: Record<string, any> = {};
 MUSIC_VIDEOS.forEach((v: any) => {
@@ -70,22 +73,40 @@ MUSIC_VIDEOS.forEach((v: any) => {
 
 const FONT = "serif";
 const SECTION_TITLE_SIZE = 20;
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
-const GRADIENT_VIDEO = require("../../assets/images/gradientvd.mp4");
-const FAV_PAGE_PNG = require("../../assets/images/favouritepageimage.png");
-const YOUR_ESSENTIALS_PNG = require("../../assets/TopPicsForYouCardImg/Homeyouressentials.png");
-
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
+const FAV_PAGE_PNG = require("../../../../assets/images/favouritepageimage.png");
+const YOUR_ESSENTIALS_PNG = require("../../../../assets/TopPicsForYouCardImg/Homeyouressentials.png");
 const GET_UP_DESC =
   "Whether it's a weekday morning or Saturday night, get going with this personalised set of upbeat music. Refreshed every Monday.";
 const FAV_DESC = "All the songs that made you reach for the star.";
+// ── Animated gradient palettes for the Get Up card ──────────────────────
+// ── Animated gradient palettes for the Get Up card (orange / warm) ─────
+// ── Animated gradient palettes for the Get Up card (orange / warm) ─────
+type GradientColors = readonly [string, string, string, string];
+const GETUP_GRADIENTS: ReadonlyArray<GradientColors> = [
+  ["#2d0a05", "#e02108", "#7a1f0a", "#150804"], // sunset fire  — deep red-orange
+  ["#2e1a0a", "#4a2a12", "#7a4518", "#150a04"], // warm amber    — golden orange
+  ["#2a1005", "#4a1c0a", "#803010", "#150704"], // burnt orange  — classic orange
+  ["#2e1508", "#4a2410", "#7a3c18", "#150a04"], // deep copper   — brown-orange
+  ["#2e2008", "#4a3210", "#f81d00", "#150a04"], // golden ember  — yellow-orange
+];
+const GETUP_CYCLE_MS = 5000;
+const GETUP_FADE_MS = 1600;
 const GETUP_PAD = 14;
 const EMPTY_FAV: Record<string, boolean> = {};
 
 const NO_ALBUM_RE =
-  /^(<?\s*(unknown(\s+album)?|n\/?a|untitled|various(\s+artists?)?|none|null|no\s+album|-+)\s*>?)$/i;
+  /^(<?\s*(unknown(\s+album)?|n\/?a|untitled(\s+album)?|various(\s+artists?)?|none|null|no\s+album|-+)\s*>?)$/i;
 const NO_TITLE_RE =
   /^(<?\s*(unknown(\s+song)?|n\/?a|untitled|none|null|-+)\s*>?)$/i;
+const hasRealAlbum = (s: any): boolean => {
+  const a = String(s?.album ?? "").trim();
+  return !!a && !NO_ALBUM_RE.test(a);
+};
 
+// Album name if valid, otherwise the song name
+const albumOrSongLabel = (s: any): string =>
+  hasRealAlbum(s) ? String(s.album).trim() : String(s?.title ?? "").trim();
 const stripSiteSuffix = (raw: string): string => {
   if (!raw) return "";
   return raw
@@ -328,68 +349,52 @@ const useTopCardColor = (uri: string | null): string => {
   return color;
 };
 
-// ── Get Up card ─────────────────────────────────────────────────────────
+// ── Get Up card (animated gradient) ─────────────────────────────────────
 const GetUpVideoCard = React.memo(function GetUpVideoCard({
-  width,
-  height,
-  styles,
-  onPress,
-}: {
-  width: number;
-  height: number;
-  styles: any;
-  onPress: () => void;
-}) {
-  const isFocused = useIsFocused();
-  const musicPlaying = usePlayerStore((s) => s.isPlaying);
+  width, height, styles, onPress,
+}: { width: number; height: number; styles: any; onPress: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const [desc, setDesc] = useState<{ text: string; more: boolean } | null>(null);
 
-  const player = useVideoPlayer(GRADIENT_VIDEO, (p) => {
-    p.loop = true;
-    p.muted = true;
-    try {
-      p.play();
-    } catch {}
-  });
+  // ── Gradient crossfade animation ─────────────────────────────────────
+  const [gradIdx, setGradIdx] = useState(0);
+  const gradFade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!player) return;
     let cancelled = false;
-    const sync = () => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const tick = () => {
       if (cancelled) return;
-      try {
-        if (isFocused && !musicPlaying) player.play();
-        else player.pause();
-      } catch {}
+      Animated.timing(gradFade, {
+        toValue: 1,
+        duration: GETUP_FADE_MS,
+        // JS driver: setValue reset in useLayoutEffect is applied synchronously,
+        // so no single-frame flash when the palette swaps at the end.
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (!finished || cancelled) return;
+        setGradIdx((i) => (i + 1) % GETUP_GRADIENTS.length);
+        timer = setTimeout(tick, GETUP_CYCLE_MS);
+      });
     };
-    sync();
-    const t = setTimeout(sync, 250);
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") sync();
-      else {
-        try {
-          player.pause();
-        } catch {}
-      }
-    });
+
+    timer = setTimeout(tick, GETUP_CYCLE_MS);
+
     return () => {
       cancelled = true;
-      clearTimeout(t);
-      sub.remove();
+      if (timer) clearTimeout(timer);
+      gradFade.stopAnimation();
+      gradFade.setValue(0);
     };
-  }, [player, isFocused, musicPlaying]);
+  }, [gradFade]);
 
-  useEffect(() => {
-    return () => {
-      try {
-        player?.pause();
-      } catch {}
-    };
-  }, [player]);
-
-  const [expanded, setExpanded] = useState(false);
-  const [desc, setDesc] = useState<{ text: string; more: boolean } | null>(
-    null,
-  );
+  // Reset the fade to 0 right after the palette index swaps — this runs
+  // synchronously before paint, so the top layer stays hidden while the
+  // bottom layer already shows the new current palette. No flash.
+  useLayoutEffect(() => {
+    gradFade.setValue(0);
+  }, [gradIdx, gradFade]);
 
   const onMeasure = useCallback((e: any) => {
     const lines: { text: string }[] = e?.nativeEvent?.lines ?? [];
@@ -415,16 +420,35 @@ const GetUpVideoCard = React.memo(function GetUpVideoCard({
         android_ripple={{ color: "transparent" }}
         style={[
           styles.topCard,
-          { width, height, backgroundColor: "#000", overflow: "hidden" },
+          { width, height, backgroundColor: "#101010", overflow: "hidden" },
         ]}
       >
-        <VideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          nativeControls={false}
-          allowsPictureInPicture={false}
-        />
+        {/* Animated gradient background (two stacked layers) */}
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: "#101010" }]}
+        >
+          {/* Bottom: current palette */}
+          <LinearGradient
+            colors={GETUP_GRADIENTS[gradIdx]!}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          {/* Top: next palette, fades in over current */}
+          <Animated.View
+            style={[StyleSheet.absoluteFill, { opacity: gradFade }]}
+            pointerEvents="none"
+          >
+            <LinearGradient
+              colors={GETUP_GRADIENTS[(gradIdx + 1) % GETUP_GRADIENTS.length]!}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
+        </View>
+
         <View style={styles.getUpCenter} pointerEvents="none">
           <Text style={styles.getUpText}>Get Up!</Text>
         </View>
@@ -444,10 +468,7 @@ const GetUpVideoCard = React.memo(function GetUpVideoCard({
             ) : desc.more && !expanded ? (
               <Text style={styles.getUpDesc}>
                 {desc.text}
-                <Text
-                  style={styles.getUpMore}
-                  onPress={() => setExpanded(true)}
-                >
+                <Text style={styles.getUpMore} onPress={() => setExpanded(true)}>
                   {""}
                 </Text>
               </Text>
@@ -455,10 +476,7 @@ const GetUpVideoCard = React.memo(function GetUpVideoCard({
               <Text style={styles.getUpDesc}>
                 {GET_UP_DESC}
                 {desc.more ? (
-                  <Text
-                    style={styles.getUpMore}
-                    onPress={() => setExpanded(false)}
-                  >
+                  <Text style={styles.getUpMore} onPress={() => setExpanded(false)}>
                     {""}
                   </Text>
                 ) : null}
@@ -470,7 +488,6 @@ const GetUpVideoCard = React.memo(function GetUpVideoCard({
     </View>
   );
 });
-
 // ── Your Essentials card ────────────────────────────────────────────────
 const YourEssentialsCard = React.memo(function YourEssentialsCard({
   width,
@@ -1201,56 +1218,68 @@ const allSongById = useMemo(() => {
     nav.navigate("YourEssentials");
   }, [nav]);
 
-  const openAlbum = useCallback(
-    (pick: any) => {
-      const albumName = String(pick.album || "").trim();
-      if (!albumName) {
-        showToast("Album info unavailable");
-        return;
-      }
+ const openAlbum = useCallback(
+  (pick: any) => {
+    const real = hasRealAlbum(pick);
+    const albumName = real
+      ? String(pick.album).trim()
+      : String(pick.title || "").trim();
 
-      const sameAlbum = remoteSongs.filter(
-        (s: any) =>
-          String(s.album || "")
-            .trim()
-            .toLowerCase() === albumName.toLowerCase(),
-      );
+    if (!albumName) {
+      showToast("Album info unavailable");
+      return;
+    }
 
-      const storeAlbumArtist =
-        sameAlbum.find((s: any) => s.albumArtist)?.albumArtist ?? "";
+    // All songs (local + remote), not just remote
+    let sameAlbum = real
+      ? libSongs.filter(
+          (s: any) =>
+            hasRealAlbum(s) &&
+            String(s.album).trim().toLowerCase() === albumName.toLowerCase(),
+        )
+      : [];
 
-      const catalogAlbum = REMOTE_ALBUMS.find(
-        (a) =>
-          String(a.name).trim().toLowerCase() === albumName.toLowerCase() ||
-          a.songs.some(
-            (r) =>
-              String(r.id) === String(pick.id) ||
-              String(r.numericId) === String(pick.id),
-          ),
-      );
+    // Always make sure the tapped song is in the list
+    if (!sameAlbum.some((s: any) => String(s.id) === String(pick.id))) {
+      sameAlbum = [pick, ...sameAlbum];
+    }
 
-      const albumArtist =
-        resolveArtistName({
-          taggedAlbumArtist: pick.albumArtist,
-          storeAlbumArtist,
-          catalogAlbumArtist: (catalogAlbum as any)?.artist,
-          taggedArtist: pick.artist,
-          storeArtist: sameAlbum.find((s: any) => s.artist)?.artist,
-        }) || UNKNOWN_ARTIST;
+    const storeAlbumArtist =
+      sameAlbum.find((s: any) => s.albumArtist)?.albumArtist ?? "";
 
-      const albumSongs = sameAlbum.map((s: any) => ({ ...s, albumArtist }));
-      const songIds = albumSongs.map((s: any) => s.id).filter(Boolean);
+    const catalogAlbum = REMOTE_ALBUMS.find(
+      (a) =>
+        (real &&
+          String(a.name).trim().toLowerCase() === albumName.toLowerCase()) ||
+        a.songs.some(
+          (r) =>
+            String(r.id) === String(pick.id) ||
+            String(r.numericId) === String(pick.id),
+        ),
+    );
 
-      nav.navigate("AlbumDetails", {
-        albumName,
-        albumArtist,
-        songIds,
-        songs: albumSongs,
-        artwork: pick.artwork ?? undefined,
-      });
-    },
-    [remoteSongs, nav],
-  );
+    const albumArtist =
+      resolveArtistName({
+        taggedAlbumArtist: pick.albumArtist,
+        storeAlbumArtist,
+        catalogAlbumArtist: (catalogAlbum as any)?.artist,
+        taggedArtist: pick.artist,
+        storeArtist: sameAlbum.find((s: any) => s.artist)?.artist,
+      }) || UNKNOWN_ARTIST;
+
+    const albumSongs = sameAlbum.map((s: any) => ({ ...s, albumArtist }));
+    const songIds = albumSongs.map((s: any) => s.id).filter(Boolean);
+
+    nav.navigate("AlbumDetails", {
+      albumName,
+      albumArtist,
+      songIds,
+      songs: albumSongs,
+      artwork: pick.artwork ?? undefined,
+    });
+  },
+  [libSongs, nav],
+);
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const onScroll = useMemo(
@@ -1260,6 +1289,8 @@ const allSongById = useMemo(() => {
       }),
     [scrollY],
   );
+  const scrollRef = useRef<any>(null);
+useScrollToTop(scrollRef);
   const videoH = SONG_CARD;
 
   const { width: winW } = useWindowDimensions();
@@ -1269,65 +1300,49 @@ const allSongById = useMemo(() => {
 
   const showLoading = scanning;
   const showRecent = !showLoading && recentlyPlayed.length > 0;
-  const moreLike = useMemo(() => {
-    const albumPlays = new Map<string, { plays: number; song: any }>();
-    remoteSongs.forEach((s: any) => {
-      const k = String(s.album || "")
-        .trim()
-        .toLowerCase();
-      const c = playCounts[s.id] ?? 0;
-      if (!k || c <= 0) return;
-      const cur = albumPlays.get(k);
-      if (!cur) {
-        albumPlays.set(k, { plays: c, song: s });
-      } else {
-        cur.plays += c;
-        if (!cur.song.artwork && s.artwork) cur.song = s;
+const moreLike = useMemo(() => {
+  const keyOf = (s: any) =>
+    hasRealAlbum(s)
+      ? "a:" + String(s.album).trim().toLowerCase()
+      : "s:" + String(s.id);
+
+  // Seed = most played album/song
+  const plays = new Map<string, { plays: number; song: any }>();
+  libSongs.forEach((s: any) => {
+    const c = playCounts[s.id] ?? 0;
+    if (c <= 0) return;
+    const k = keyOf(s);
+    const cur = plays.get(k);
+    if (!cur) plays.set(k, { plays: c, song: s });
+    else {
+      cur.plays += c;
+      if (!cur.song.artwork && s.artwork) cur.song = s;
+    }
+  });
+
+  let seedSong: any = null;
+  let best = 0;
+  plays.forEach((v) => {
+    if (v.plays > best) {
+      best = v.plays;
+      seedSong = v.song;
+    }
+  });
+
+  // Fallback: most recently played song
+  if (!seedSong) {
+    for (const it of recentItems) {
+      if (it.k !== "s") continue;
+      const s = allSongById[String(it.id)];
+      if (s) {
+        seedSong = s;
+        break;
       }
-    });
+    }
+  }
 
-    let seedSong: any = null;
-    let best = 0;
-    albumPlays.forEach((v) => {
-      if (v.plays > best) {
-        best = v.plays;
-        seedSong = v.song;
-      }
-    });
-    if (!seedSong) return null;
-    const keyOf = (s: any) =>
-      String(s.album || "")
-        .trim()
-        .toLowerCase();
-    const seedKey = keyOf(seedSong);
-    if (!seedKey) return null;
-
-    const byAlbum = new Map<string, any>();
-    remoteSongs.forEach((s: any) => {
-      const k = keyOf(s);
-      if (!k || k === seedKey || !s.artwork || byAlbum.has(k)) return;
-      byAlbum.set(k, s);
-    });
-
-    const seedArtist = String(seedSong.artist || "").toLowerCase();
-    const albums = Array.from(byAlbum.values())
-      .map((s: any, i: number) => ({
-        s,
-        i,
-        score:
-          seedArtist &&
-          seedArtist !== UNKNOWN_ARTIST &&
-          String(s.artist || "").toLowerCase() === seedArtist
-            ? 1
-            : 0,
-      }))
-      .sort((a, b) => b.score - a.score || a.i - b.i)
-      .slice(0, 10)
-      .map((x) => x.s);
-
-    return albums.length > 0 ? { seed: seedSong, albums } : null;
-  }, [playCounts, remoteSongs]);
-
+  return seedSong ? { seed: seedSong } : null;
+}, [libSongs, playCounts, recentItems, allSongById]);
   const showMoreLike = !showLoading && !!moreLike;
   const newReleases = useMemo(() => {
     const seen = new Set<string>();
@@ -1740,6 +1755,7 @@ const allSongById = useMemo(() => {
     <View style={styles.container}>
       <Header scrollY={scrollY} />
       <Animated.ScrollView
+        ref={scrollRef} 
         contentContainerStyle={[
           styles.content,
           { paddingTop: 75 + insets.top },
@@ -1799,34 +1815,36 @@ const allSongById = useMemo(() => {
               {renderRecentRow(recentlyPlayed)}
             </>
           )}
-          {showMoreLike && moreLike && (
-            <>
-              <TouchableOpacity
-                style={styles.moreLikeHeader}
-                activeOpacity={0.7}
-                onPress={() => openAlbum(moreLike.seed)}
-              >
-                <Image
-                  source={
-                    moreLike.seed.artwork
-                      ? { uri: moreLike.seed.artwork }
-                      : MUSIC_DEFAULT_PNG
-                  }
-                  style={styles.moreLikeArt}
-                  resizeMode="cover"
-                  fadeDuration={0}
-                />
-                <View style={styles.moreLikeTextWrap}>
-                  <Text style={styles.moreLikeLabel}>More Like</Text>
-                  <Text numberOfLines={3} style={styles.moreLikeTitle}>
-                    {moreLike.seed.album}
-                    <ChevronRightIcon size={20} color={COLORS.textSecondary} />
-                  </Text>
-                </View>
-              </TouchableOpacity>
-              {renderAlbumRow(moreLike.albums)}
-            </>
-          )}
+        {showMoreLike && moreLike && (
+  <TouchableOpacity
+    style={styles.moreLikeHeader}
+    activeOpacity={0.7}
+    onPress={() => openAlbum(moreLike.seed)}
+  >
+    <Image
+      source={
+        moreLike.seed.artwork
+          ? { uri: moreLike.seed.artwork }
+          : MUSIC_DEFAULT_PNG
+      }
+      style={styles.moreLikeArt}
+      resizeMode="cover"
+      fadeDuration={0}
+    />
+    <View style={styles.moreLikeTextWrap}>
+      <Text style={styles.moreLikeLabel}>More Like</Text>
+      <View style={styles.moreLikeTitleRow}>
+        <Text
+          numberOfLines={2}
+          style={[styles.moreLikeTitle, { flexShrink: 1 }]}
+        >
+          {albumOrSongLabel(moreLike.seed)}
+        </Text>
+        <ChevronRightIcon size={20} color={COLORS.textSecondary} />
+      </View>
+    </View>
+  </TouchableOpacity>
+)}
           {showNewReleases && (
             <>
               <TouchableOpacity

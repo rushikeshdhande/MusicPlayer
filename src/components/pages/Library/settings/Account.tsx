@@ -23,11 +23,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import Svg, { Path } from "react-native-svg";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { useUserStore } from "../core/stores/userStore";
-import { showToast } from "../core/utils/toast";
-import { safeGoBack } from "../core/utils/navigation";
-import TopStatusGlass from "./TopStatusGlass";
+import { useTheme } from "../../../../core/hooks/useTheme";
+import { useUserStore } from "../../../../core/stores/userStore";
+import { showToast } from "../../../../core/utils/toast";
+import { safeGoBack } from "../../../../core/utils/navigation";
+import TopStatusGlass from "../../../TopStatusGlass";
 
 const SYSTEM_FONT = Platform.select({
   ios: "System",

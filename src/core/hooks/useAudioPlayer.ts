@@ -1,6 +1,5 @@
 // src/hooks/useAudioPlayer.ts
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { RepeatMode } from "@rntp/player";
 import { usePlayerStore } from "../stores/playerStore";
 import { Song } from "../types";
 import {
@@ -25,7 +24,6 @@ interface SafeHooks {
   useActiveMediaItem: () => any;
 }
 
-// ✅ FIX 1: module-level cache — required ONCE, not every render
 let _safeHooksCache: SafeHooks | null = null;
 
 function getSafeHooks(): SafeHooks {
@@ -56,57 +54,39 @@ function getSafeHooks(): SafeHooks {
   return _safeHooksCache;
 }
 
-const toNativeRepeat = (mode: "off" | "queue" | "track") =>
-  mode === "track"
-    ? RepeatMode.One
-    : mode === "queue"
-      ? RepeatMode.All
-      : RepeatMode.Off;
+const toNativeRepeat = (mode: "off" | "queue" | "track" | "one"): number =>
+  mode === "track" || mode === "one" ? 1 : mode === "queue" ? 2 : 0;
 
-// v5: getProgress() is synchronous. Falls back to the old calls / store.
-function readPosition(TP: any): number {
+async function readPosition(TP: any): Promise<number> {
   try {
     if (typeof TP.getProgress === "function") {
-      const p = TP.getProgress();
+      const p = await TP.getProgress();
       if (p && typeof p.position === "number") return p.position;
-    }
-    if (typeof TP.getPosition === "function") {
-      const v = Number(TP.getPosition());
-      if (Number.isFinite(v)) return v;
     }
   } catch {}
   return usePlayerStore.getState().position;
 }
 
-function readDuration(TP: any): number {
+async function readDuration(TP: any): Promise<number> {
   try {
     if (typeof TP.getProgress === "function") {
-      const p = TP.getProgress();
+      const p = await TP.getProgress();
       if (p && typeof p.duration === "number") return p.duration;
-    }
-    if (typeof TP.getDuration === "function") {
-      const v = Number(TP.getDuration());
-      if (Number.isFinite(v)) return v;
     }
   } catch {}
   return usePlayerStore.getState().duration;
 }
 
-// ✅ FIX 2: safe sync read of TP.isPlaying()
 function readIsPlaying(TP: any): boolean {
   try {
     if (typeof TP.isPlaying === "function") {
       const r = TP.isPlaying();
-      // Some RNTP builds return a Promise here — detect and fall back.
       if (typeof r === "boolean") return r;
     }
   } catch {}
   return usePlayerStore.getState().isPlaying;
 }
 
-// ===========================================================================
-// Module-level shared state (shared by EVERY useAudioPlayer() call)
-// ===========================================================================
 const USE_SKIP = true;
 const PENDING_MS = 3000;
 
@@ -127,7 +107,6 @@ const isPending = (): boolean => {
   return true;
 };
 
-/** true => this report is stale and must be ignored */
 const shouldIgnoreDetected = (id: string | undefined): boolean => {
   if (!isPending()) return false;
   if (id != null && id === pendingId) {
@@ -155,13 +134,95 @@ const toMediaItems = (songs: Song[]) =>
     return item;
   });
 
+// Queue order from before shuffle was switched on.
+let originalOrder: Song[] | null = null;
+
+function shuffled(songs: Song[]): Song[] {
+  const out = [...songs];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Turns random play on / off without restarting the current song.
+ * Used by the in-app button and the notification button.
+ */
+export function toggleShuffleQueue(): void {
+  const state = usePlayerStore.getState();
+  const nextShuffle = !state.shuffle;
+  state.setShuffle(nextShuffle);
+
+  const { queue } = state;
+  if (queue.length === 0) return;
+
+  const TP = isTrackPlayerAvailable() ? getTrackPlayer() : null;
+  let activeId: string | undefined;
+  try {
+    const mid = TP?.getActiveMediaItem?.()?.mediaId;
+    if (mid != null) activeId = String(mid);
+  } catch {}
+
+  // The native song wins: the store can lag while the screen is locked.
+  const current =
+    queue.find((s) => String(s.id) === activeId) ?? queue[state.currentIndex];
+  if (!current) return;
+
+  let songs: Song[];
+  if (nextShuffle) {
+    originalOrder = queue;
+    // Current song first, everything else in random order after it.
+    songs = [current, ...shuffled(queue.filter((s) => s !== current))];
+  } else {
+    const original = originalOrder ?? queue;
+    const inQueue = new Set(queue.map((s) => String(s.id)));
+    const known = new Set(original.map((s) => String(s.id)));
+    songs = [
+      ...original.filter((s) => inQueue.has(String(s.id))),
+      ...queue.filter((s) => !known.has(String(s.id))), // added while shuffled
+    ];
+    originalOrder = null;
+  }
+
+  const nextIndex = Math.max(
+    0,
+    songs.findIndex((s) => String(s.id) === String(current.id)),
+  );
+
+  setPending(current.id);
+  state.setQueue(songs, nextIndex);
+
+  if (!TP) return;
+  try {
+    const nativeLength = TP.getQueue().length;
+    const nativeIndex = TP.getActiveMediaItemIndex();
+    if (activeId !== String(current.id) || nativeIndex == null) return;
+
+    // Replace only the songs around the current one, so audio keeps playing.
+    if (nativeIndex + 1 < nativeLength) {
+      TP.removeMediaItems(nativeIndex + 1, nativeLength);
+    }
+    if (nativeIndex > 0) TP.removeMediaItems(0, nativeIndex);
+
+    const before = songs.slice(0, nextIndex);
+    const after = songs.slice(nextIndex + 1);
+    if (before.length) TP.insertMediaItems(0, toMediaItems(before));
+    if (after.length) TP.addMediaItems(toMediaItems(after));
+    nativeQueueSig = queueSig(songs);
+  } catch (error) {
+    nativeQueueSig = ""; // forces a full reload on the next song change
+    console.error("[toggleShuffle] Failed to sync native queue:", error);
+  }
+}
+
 export function useAudioPlayer() {
   const setPlaying = usePlayerStore((s) => s.setPlaying);
   const setProgress = usePlayerStore((s) => s.setProgress);
   const setQueue = usePlayerStore((s) => s.setQueue);
   const setCurrentIndex = usePlayerStore((s) => s.setCurrentIndex);
 
-  // ---- loadAndPlay ----
   const loadAndPlay = useCallback(
     async (songs: Song[], startIndex: number): Promise<void> => {
       if (!songs.length) throw new Error("Playback queue is empty.");
@@ -180,22 +241,18 @@ export function useAudioPlayer() {
       const TP = getTrackPlayer();
       const token = ++playToken;
 
-      // ✅ FIX 3: guard diagnostic logs — they fire on every play in prod
-      if (__DEV__) {
-        console.log("[loadAndPlay] setMediaItems:", typeof TP.setMediaItems);
-        console.log("[loadAndPlay] play:", typeof TP.play);
-        console.log("[loadAndPlay] pause:", typeof TP.pause);
-        console.log(
-          "[loadAndPlay] Song:",
-          songs[startIndex]?.title,
-          "URI:",
-          songs[startIndex]?.uri?.slice(0, 40),
-        );
-      }
-
       try {
         if (typeof TP.setMediaItems !== "function") {
           throw new Error("RNTP V5 setMediaItems() is unavailable.");
+        }
+
+        // With shuffle on, play the tapped song first, then the rest randomly.
+        originalOrder = null;
+        if (usePlayerStore.getState().shuffle) {
+          originalOrder = songs;
+          const first = songs[startIndex];
+          songs = [first, ...shuffled(songs.filter((_, i) => i !== startIndex))];
+          startIndex = 0;
         }
 
         setPending(songs[startIndex].id);
@@ -213,10 +270,6 @@ export function useAudioPlayer() {
         await TP.play();
         if (token !== playToken) return;
         setPlaying(true);
-
-        if (__DEV__) {
-          console.log("[loadAndPlay] Playing:", songs[startIndex].title);
-        }
       } catch (error) {
         if (token === playToken) {
           pendingId = null;
@@ -234,9 +287,7 @@ export function useAudioPlayer() {
     const TP = getTrackPlayer();
 
     try {
-      // ✅ FIX 2: use defensive readIsPlaying
       const actualPlaying = readIsPlaying(TP);
-
       if (actualPlaying) {
         await TP.pause();
         setPlaying(false);
@@ -252,20 +303,12 @@ export function useAudioPlayer() {
   const playIndex = useCallback(
     async (targetIndex: number) => {
       if (!isTrackPlayerAvailable()) return;
-
       const state = usePlayerStore.getState();
       const songs = state.queue;
 
-      if (
-        targetIndex < 0 ||
-        targetIndex >= songs.length ||
-        !songs[targetIndex]?.uri
-      ) {
-        return;
-      }
+      if (targetIndex < 0 || targetIndex >= songs.length || !songs[targetIndex]?.uri) return;
 
       await waitForPlayerSetup();
-
       const TP = getTrackPlayer();
       const token = ++playToken;
 
@@ -316,27 +359,42 @@ export function useAudioPlayer() {
     [setCurrentIndex, setProgress, setPlaying],
   );
 
-  const next = useCallback(async () => {
-    const state = usePlayerStore.getState();
-    if (state.queue.length === 0) return;
-    if (state.currentIndex < state.queue.length - 1) {
-      await playIndex(state.currentIndex + 1);
-    } else if (state.repeat === "queue") {
-      await playIndex(0);
-    }
-  }, [playIndex]);
+  const next = useCallback(
+    async (auto = false) => {
+      const state = usePlayerStore.getState();
+      if (state.queue.length === 0) return;
+
+      if (auto && (state.repeat === "one" || state.repeat === "track")) {
+        if (!isTrackPlayerAvailable()) return;
+        try {
+          const TP = getTrackPlayer();
+          await TP.seekTo(0);
+          if (typeof TP.play === "function") await TP.play();
+        } catch (e) {
+          console.error("[next:auto] repeat-one failed:", e);
+        }
+        return;
+      }
+
+      if (state.currentIndex < state.queue.length - 1) {
+        await playIndex(state.currentIndex + 1);
+      } else if (state.repeat === "queue") {
+        await playIndex(0);
+      }
+    },
+    [playIndex],
+  );
 
   const prev = useCallback(async () => {
     if (!isTrackPlayerAvailable()) return;
     const TP = getTrackPlayer();
 
     try {
-      if (readPosition(TP) > 3) {
+      if ((await readPosition(TP)) > 3) {
         await TP.seekTo(0);
         setProgress(0, usePlayerStore.getState().duration);
         return;
       }
-
       const state = usePlayerStore.getState();
       if (state.currentIndex > 0) {
         await playIndex(state.currentIndex - 1);
@@ -360,10 +418,9 @@ export function useAudioPlayer() {
   const seekBy = useCallback(async (delta: number) => {
     if (!isTrackPlayerAvailable()) return;
     const TP = getTrackPlayer();
-
     try {
-      const pos = readPosition(TP);
-      const dur = readDuration(TP);
+      const pos = await readPosition(TP);
+      const dur = await readDuration(TP);
       await TP.seekTo(Math.max(0, Math.min(dur, pos + delta)));
     } catch (error) {
       console.error("[seekBy] Failed:", error);
@@ -383,49 +440,14 @@ export function useAudioPlayer() {
   }, []);
 
   const toggleShuffle = useCallback(async () => {
-    const state = usePlayerStore.getState();
-    const nextShuffle = !state.shuffle;
-    state.setShuffle(nextShuffle);
-
-    const songs = [...state.queue];
-    const currentSong = songs[state.currentIndex];
-
-    if (nextShuffle) {
-      for (let i = songs.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [songs[i], songs[j]] = [songs[j], songs[i]];
-      }
-    }
-
-    const nextIndex = Math.max(
-      0,
-      currentSong ? songs.findIndex((song) => song.id === currentSong.id) : 0,
-    );
-
-    setQueue(songs, nextIndex);
-
-    if (!isTrackPlayerAvailable()) return;
-    const TP = getTrackPlayer();
-    try {
-      if (typeof TP.setMediaItems !== "function" || songs.length === 0) return;
-
-      const wasPlaying = usePlayerStore.getState().isPlaying;
-      const pos = readPosition(TP);
-
-      await TP.setMediaItems(toMediaItems(songs), nextIndex);
-      nativeQueueSig = queueSig(songs);
-      if (pos > 0 && typeof TP.seekTo === "function") await TP.seekTo(pos);
-      if (wasPlaying) await TP.play();
-      else if (typeof TP.pause === "function") await TP.pause();
-    } catch (error) {
-      console.error("[toggleShuffle] Failed to sync native queue:", error);
-    }
-  }, [setQueue]);
+    toggleShuffleQueue();
+  }, []);
 
   const cycleRepeat = useCallback(async () => {
     const state = usePlayerStore.getState();
-    const modes: Array<"off" | "queue" | "track"> = ["off", "queue", "track"];
-    const nextMode = modes[(modes.indexOf(state.repeat) + 1) % modes.length];
+    const modes: Array<"off" | "queue" | "track" | "one"> = ["off", "queue", "track", "one"];
+    const idx = modes.indexOf(state.repeat);
+    const nextMode = modes[(idx + 1) % modes.length];
     state.setRepeat(nextMode);
 
     if (!isTrackPlayerAvailable()) return;
@@ -439,7 +461,6 @@ export function useAudioPlayer() {
     }
   }, []);
 
-  // ✅ FIX 5: only reset native player if the queue becomes EMPTY
   const filterQueue = useCallback(
     (predicate: (song: Song) => boolean) => {
       const state = usePlayerStore.getState();
@@ -450,17 +471,12 @@ export function useAudioPlayer() {
       if (newQueue.length === oldQueue.length) return;
 
       const currentId = oldQueue[state.currentIndex]?.id;
-      let nextIndex = currentId
-        ? newQueue.findIndex((s) => String(s.id) === String(currentId))
-        : -1;
+      let nextIndex = currentId ? newQueue.findIndex((s) => String(s.id) === String(currentId)) : -1;
 
-      // The currently-playing song was filtered out.
       if (nextIndex < 0) {
         nextIndex = Math.min(state.currentIndex, newQueue.length - 1);
         if (nextIndex < 0) nextIndex = -1;
 
-        // Only stop the native player if NOTHING remains.
-        // (Previously this reset playback even when other songs were queued.)
         if (newQueue.length === 0 && isTrackPlayerAvailable()) {
           try {
             const TP = getTrackPlayer();
@@ -496,77 +512,44 @@ export function useAudioPlayer() {
 
   const removeSongs = removeFromQueue;
 
-  // ✅ FIX 6: memoize the returned object — makes App.tsx's useEffect stable
   return useMemo(
     () => ({
-      loadAndPlay,
-      playPause,
-      next,
-      prev,
-      seek,
-      seekBy,
-      setVolume,
-      toggleShuffle,
-      cycleRepeat,
-      filterQueue,
-      removeFromQueue,
-      removeSongs,
+      loadAndPlay, playPause, next, prev, seek, seekBy, setVolume, toggleShuffle, cycleRepeat, filterQueue, removeFromQueue, removeSongs,
     }),
     [
-      loadAndPlay,
-      playPause,
-      next,
-      prev,
-      seek,
-      seekBy,
-      setVolume,
-      toggleShuffle,
-      cycleRepeat,
-      filterQueue,
-      removeFromQueue,
-      removeSongs,
+      loadAndPlay, playPause, next, prev, seek, seekBy, setVolume, toggleShuffle, cycleRepeat, filterQueue, removeFromQueue, removeSongs,
     ],
   );
 }
 
-// Runs ONCE for the whole app (see <PlaybackSync /> below). It re-renders twice
-// a second while music plays, so no screen should ever call it.
 function usePlaybackSync() {
   const { next } = useAudioPlayer();
-  // ✅ FIX 1: `getSafeHooks()` now returns the SAME object identity each time
   const { useIsPlaying, useProgress, useActiveMediaItem } = getSafeHooks();
 
   const playingResult = useIsPlaying();
-  const playing =
-    typeof playingResult === "boolean" ? playingResult : playingResult.playing;
+  const playing = typeof playingResult === "boolean" ? playingResult : playingResult.playing;
 
-  const { position, duration } = useProgress(0.5);
+  const { position, duration } = useProgress(500);
   const activeTrack = useActiveMediaItem();
 
   const setPlaying = usePlayerStore((s) => s.setPlaying);
   const setProgress = usePlayerStore((s) => s.setProgress);
-  const setQueue = usePlayerStore((s) => s.setQueue);
   const setCurrentIndex = usePlayerStore((s) => s.setCurrentIndex);
-
   const queue = usePlayerStore((s) => s.queue);
   const currentIndex = usePlayerStore((s) => s.currentIndex);
 
-  // ---- 1. playing state sync ----
   useEffect(() => {
     if (!playing && isPending()) return;
     setPlaying(playing);
   }, [playing, setPlaying]);
 
-  // ---- 2. progress sync ----
   useEffect(() => {
     if (isPending()) return;
     setProgress(position, duration);
   }, [position, duration, setProgress]);
 
-  // ---- 3. TRACK CHANGE DETECTION (one instance only) ----
   useEffect(() => {
     if (!isTrackPlayerAvailable()) return;
-
     const TP = getTrackPlayer();
     if (!TP) return;
 
@@ -604,10 +587,7 @@ function usePlaybackSync() {
           } catch {}
         }
 
-        if (
-          activeIndex == null &&
-          typeof TP.getActiveMediaItemIndex === "function"
-        ) {
+        if (activeIndex == null && typeof TP.getActiveMediaItemIndex === "function") {
           try {
             const r = await TP.getActiveMediaItemIndex();
             if (typeof r === "number") activeIndex = r;
@@ -632,19 +612,13 @@ function usePlaybackSync() {
         if (reportedIndex < 0) return;
 
         const reportedSongId = String(q[reportedIndex]?.id);
-
         if (shouldIgnoreDetected(reportedSongId)) return;
 
         const latest = usePlayerStore.getState();
         if (reportedIndex !== latest.currentIndex) {
-          console.log(
-            `[TrackDetect] index ${latest.currentIndex} → ${reportedIndex} :`,
-            latest.queue[reportedIndex]?.title,
-          );
           latest.setCurrentIndex(reportedIndex);
         }
-      } catch {
-      } finally {
+      } catch {} finally {
         running = false;
       }
     };
@@ -658,9 +632,7 @@ function usePlaybackSync() {
       try {
         const evName = E.Event.PlaybackActiveTrackChanged;
         if (evName) {
-          sub = TP.addEventListener(evName, () => {
-            syncTrack();
-          });
+          sub = TP.addEventListener(evName, () => syncTrack());
         }
       } catch {}
     }
@@ -675,31 +647,18 @@ function usePlaybackSync() {
     };
   }, []);
 
-  // ---- 4. activeTrack hook fallback ----
   useEffect(() => {
     const aid = activeTrack?.mediaId ?? activeTrack?.id;
     if (!aid) return;
-
     if (shouldIgnoreDetected(String(aid))) return;
-
     const idx = queue.findIndex((s) => String(s.id) === String(aid));
     if (idx >= 0 && idx !== currentIndex) {
-      console.log("[TrackDetect:hook] →", idx, queue[idx]?.title);
       setCurrentIndex(idx);
     }
-  }, [
-    activeTrack?.mediaId,
-    activeTrack?.id,
-    queue,
-    currentIndex,
-    setCurrentIndex,
-  ]);
+  }, [activeTrack?.mediaId, activeTrack?.id, queue, currentIndex, setCurrentIndex]);
 
-  // ---- 5. Safety net: auto-play next song when current ends ----
   const nextRef = useRef(next);
-  useEffect(() => {
-    nextRef.current = next;
-  }, [next]);
+  useEffect(() => { nextRef.current = next; }, [next]);
   const endHandledRef = useRef<string | null>(null);
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -721,15 +680,27 @@ function usePlaybackSync() {
 
     if (position < duration - 0.6) return;
     if (endHandledRef.current === key) return;
-    if (store.repeat === "track") return;
     endHandledRef.current = key;
 
     if (endTimerRef.current) clearTimeout(endTimerRef.current);
-    endTimerRef.current = setTimeout(() => {
+    endTimerRef.current = setTimeout(async () => {
       const s = usePlayerStore.getState();
       const cur = s.queue[s.currentIndex];
       if (!cur || `${s.currentIndex}:${cur.id}` !== key) return;
-      void nextRef.current();
+
+      if (s.repeat === "one" || s.repeat === "track") {
+        if (!isTrackPlayerAvailable()) return;
+        try {
+          const TP = getTrackPlayer();
+          await TP.seekTo(0);
+          if (typeof TP.play === "function") await TP.play();
+        } catch (e) {
+          console.error("[auto-end] repeat-one failed:", e);
+        }
+        return;
+      }
+
+      void nextRef.current(true);
     }, 1500);
   }, [position, duration]);
 

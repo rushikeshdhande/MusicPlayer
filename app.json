@@ -3,13 +3,13 @@
     "name": "Music",
     "slug": "rushi-music",
     "scheme": "musicrushi",
-    "version": "1.1.6",
+    "version": "1.1.7",
     "runtimeVersion": "1.1.4",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/images/icon.png",
     "android": {
       "package": "com.netease.cloudmusic",
-      "versionCode": 17,
+      "versionCode": 18,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/applogo-adaptive.png",
         "backgroundColor": "#101010"

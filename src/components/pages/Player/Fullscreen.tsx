@@ -1,4 +1,4 @@
-// src/components/player/Fullscreen.tsx
+﻿// src/components/player/Fullscreen.tsx
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -13,14 +13,18 @@ import {
   Pressable,
   LayoutChangeEvent,
   useWindowDimensions,
+  Modal,
 } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VideoView } from "expo-video";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { useVideoBridge } from "../core/stores/videoPlayerBridge";
-import { useTheme } from "../core/hooks/useTheme";
-import { formatDuration } from "../core/utils/formatDuration";
-import { showToast } from "../core/utils/toast";
+import Svg, { Path, Polyline } from "react-native-svg";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { useVideoBridge } from "../../../core/stores/videoPlayerBridge";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { formatDuration } from "../../../core/utils/formatDuration";
+import { showToast } from "../../../core/utils/toast";
+import LyricsView, { useLyricsAvailability } from "./LyricsView";
 import {
   PlayIcon,
   PauseIcon,
@@ -30,7 +34,7 @@ import {
   LyricsIcon,
   CastIcon,
   QueueIcon,
-} from "../icons/Icons";
+} from "../../../icons/Icons";
 import {
   CloseIcon,
   VolumeIcon,
@@ -38,32 +42,83 @@ import {
   Replay10Digits,
   Forward10Ring,
   Forward10Digits,
-} from "../icons/VideoIcons";
-import { SF, iosWeight } from "./playerShared";
+} from "../../../icons/VideoIcons";
+import { SF, iosWeight } from "../../playerShared";
 
-// ── Shared assets ───────────────────────────────────────────────────────────
-const STAR_ICON = require("../../assets/icons/star-icon.png");
-const FAVOURITED_ICON = require("../../assets/images/favourited.png");
-const MUTE_SPEAKER = require("../../assets/images/mutespecker.png");
+// Assets & constants
+const STAR_ICON = require("../../../../assets/icons/star-icon.png");
+const FAVOURITED_ICON = require("../../../../assets/images/favourited.png");
+const MUTE_SPEAKER = require("../../../../assets/images/mutespecker.png");
 
 const MARQUEE_PAUSE_MS = 3000;
 const MARQUEE_START_DELAY_MS = 2000;
-const TITLE_SCROLL_MIN_WORDS = 4;
-const ARTIST_SCROLL_MIN_WORDS = 4;
+const SCROLL_MIN_WORDS = 4;
 
 const SKIP_BG = "rgba(70,70,70,0.55)";
 const CHROME_VISIBLE_MS = 5000;
 const CHROME_ANIM_MS = 260;
 const CHROME_SLIDE_DISTANCE = 40;
 
-// ⚡ FIX: helper to kill Android tap delay on plain TouchableOpacity
 const TOUCH_PROPS = {
   delayPressIn: 0,
   delayPressOut: 0,
   delayLongPress: 300,
 } as const;
 
-// ── ProgressBar (INSTANT TOUCH RESPONSE) ────────────────────────────────────
+const HIT_10 = { top: 10, bottom: 10, left: 10, right: 10 } as const;
+const HIT_12 = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+
+const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+
+// RepeatIcon
+const RepeatIcon = ({
+  size = 23,
+  color,
+  one,
+}: {
+  size?: number;
+  color: string;
+  one?: boolean;
+}) => (
+  <View
+    style={{
+      width: size,
+      height: size,
+      alignItems: "center",
+      justifyContent: "center",
+    }}
+  >
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Polyline points="17 1 21 5 17 9" />
+      <Path d="M3 11V9a4 4 0 0 1 4-4h14" />
+      <Polyline points="7 23 3 19 7 15" />
+      <Path d="M21 13v2a4 4 0 0 1-4 4H3" />
+    </Svg>
+    {one ? (
+      <Text
+        style={{
+          position: "absolute",
+          color,
+          fontSize: size * 0.4,
+          fontWeight: "700",
+        }}
+      >
+        1
+      </Text>
+    ) : null}
+  </View>
+);
+
+// ProgressBar
 const ProgressBar = ({
   position = 0,
   duration = 0,
@@ -80,14 +135,16 @@ const ProgressBar = ({
   loading?: boolean;
 }) => {
   const [isDragging, setIsDragging] = useState(false);
+  const [barWidth, setBarWidth] = useState(0);
+  const [dragRatio, setDragRatio] = useState(0);
   const barWidthRef = useRef(0);
   const durationRef = useRef(duration);
   const onSeekRef = useRef(onSeek);
-  // ⚡ FIX: track last applied ratio so we don't spam setValue
   const lastRatioRef = useRef(0);
-
-  const progressAnim = useRef(new Animated.Value(0)).current;
   const indeterminateAnim = useRef(new Animated.Value(0)).current;
+
+  durationRef.current = duration;
+  onSeekRef.current = onSeek;
 
   useEffect(() => {
     if (!loading) {
@@ -112,54 +169,38 @@ const ProgressBar = ({
     outputRange: [-120, 250],
   });
 
-  useEffect(() => { durationRef.current = duration; }, [duration]);
-  useEffect(() => { onSeekRef.current = onSeek; }, [onSeek]);
+  const liveRatio =
+    duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
+  const ratio = isDragging ? dragRatio : liveRatio;
 
-  useEffect(() => {
-    if (isDragging || loading) return;
-    const ratio =
-      duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
-    Animated.timing(progressAnim, {
-      toValue: ratio,
-      duration: 150,
-      useNativeDriver: true,
-    }).start();
-  }, [position, duration, isDragging, loading, progressAnim]);
-
-  // ⚡ FIX: use locationX (synchronous, no measureInWindow round-trip)
   const ratioFromEvent = (evt: any) => {
     const w = barWidthRef.current;
     if (w <= 0) return 0;
-    const x = evt.nativeEvent.locationX;
-    return Math.max(0, Math.min(1, x / w));
+    return Math.max(0, Math.min(1, evt.nativeEvent.locationX / w));
   };
 
   const barPan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true, // ⚡ FIX: grab instantly
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponderCapture: () => true,
       onPanResponderTerminationRequest: () => false,
       onShouldBlockNativeResponder: () => true,
-      // ⚡ FIX: jump instantly using synchronous locationX
       onPanResponderGrant: (evt) => {
         setIsDragging(true);
-        progressAnim.stopAnimation();
         const r = ratioFromEvent(evt);
         lastRatioRef.current = r;
-        progressAnim.setValue(r);
+        setDragRatio(r);
       },
-      // ⚡ FIX: throttle redundant setValue calls
       onPanResponderMove: (evt) => {
         const r = ratioFromEvent(evt);
         if (Math.abs(r - lastRatioRef.current) < 0.001) return;
         lastRatioRef.current = r;
-        progressAnim.setValue(r);
+        setDragRatio(r);
       },
       onPanResponderRelease: (evt) => {
-        const r = ratioFromEvent(evt);
-        onSeekRef.current?.(r * durationRef.current);
+        onSeekRef.current?.(ratioFromEvent(evt) * durationRef.current);
         setIsDragging(false);
       },
       onPanResponderTerminate: () => setIsDragging(false),
@@ -170,33 +211,32 @@ const ProgressBar = ({
     <View style={barStyles.container}>
       <View
         style={[barStyles.track, { backgroundColor: trackColor }]}
-        onLayout={(e) => { barWidthRef.current = e.nativeEvent.layout.width; }}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          barWidthRef.current = w;
+          setBarWidth(w);
+        }}
         {...(!loading ? barPan.panHandlers : {})}
         hitSlop={{ top: 20, bottom: 20, left: 0, right: 0 }}
       >
         {loading ? (
           <Animated.View
             style={[
+              barStyles.loadingBar,
               {
-                position: "absolute",
-                left: 0,
-                width: "35%",
-                height: 7,
-                borderRadius: 8,
                 backgroundColor: fillColor,
+                transform: [{ translateX: indeterminateTranslate }],
               },
-              { transform: [{ translateX: indeterminateTranslate }] },
             ]}
           />
         ) : (
-          <Animated.View
+          <View
             pointerEvents="none"
             style={[
               barStyles.progress,
               {
                 backgroundColor: fillColor,
-                width: barWidthRef.current,
-                transform: [{ scaleX: progressAnim }],
+                width: barWidth * ratio,
               },
             ]}
           />
@@ -222,9 +262,16 @@ const barStyles = StyleSheet.create({
     left: 0,
     transformOrigin: "left",
   },
+  loadingBar: {
+    position: "absolute",
+    left: 0,
+    width: "35%",
+    height: 7,
+    borderRadius: 8,
+  },
 });
 
-// ── BoldStar ────────────────────────────────────────────────────────────────
+// BoldStar
 const BoldStar = ({
   size = 20,
   thickness = 0.7,
@@ -235,10 +282,10 @@ const BoldStar = ({
   color?: string;
 }) => {
   const pad = Math.ceil(thickness);
+  const t = thickness;
   const offsets = [
-    [0, 0], [thickness, 0], [-thickness, 0], [0, thickness], [0, -thickness],
-    [thickness, thickness], [-thickness, -thickness],
-    [thickness, -thickness], [-thickness, thickness],
+    [0, 0], [t, 0], [-t, 0], [0, t], [0, -t],
+    [t, t], [-t, -t], [t, -t], [-t, t],
   ];
   return (
     <View style={{ width: size + pad * 2, height: size + pad * 2 }}>
@@ -261,16 +308,13 @@ const BoldStar = ({
   );
 };
 
-// ── Marquee ─────────────────────────────────────────────────────────────────
+// Marquee
 type MarqueeLine = {
   text: string;
   style: any;
   scroll?: boolean;
   onPress?: () => void;
 };
-
-const wordCount = (t: string): number =>
-  t.trim().split(/\s+/).filter(Boolean).length;
 
 const MarqueeTexts = ({
   lines,
@@ -329,12 +373,11 @@ const MarqueeTexts = ({
           activeOpacity: line.onPress ? 0.6 : 1,
           disabled: !line.onPress,
           onPress: line.onPress,
-          ...TOUCH_PROPS, // ⚡ FIX
+          ...TOUCH_PROPS,
           style: { overflow: "hidden" as const, position: "relative" as const },
           onLayout:
             i === 0
-              ? (e: LayoutChangeEvent) =>
-                  setContainerW(e.nativeEvent.layout.width)
+              ? (e: LayoutChangeEvent) => setContainerW(e.nativeEvent.layout.width)
               : undefined,
         };
 
@@ -360,11 +403,7 @@ const MarqueeTexts = ({
         return (
           <TouchableOpacity key={i} {...wrapperProps}>
             <Animated.View
-              style={{
-                flexDirection: "row",
-                width: 10000,
-                transform: [{ translateX }],
-              }}
+              style={{ flexDirection: "row", width: 10000, transform: [{ translateX }] }}
             >
               <Text
                 style={line.style}
@@ -394,14 +433,13 @@ const MarqueeTexts = ({
   );
 };
 
-// ── RippleButton ────────────────────────────────────────────────────────────
+// RippleButton
 const RippleButton = ({
   onPress,
   children,
   style,
   rippleSize = 90,
   activeOpacity = 0.7,
-  hitSlop,
   rippleColor = "#000000",
 }: {
   onPress?: () => void;
@@ -409,14 +447,12 @@ const RippleButton = ({
   style?: any;
   rippleSize?: number;
   activeOpacity?: number;
-  hitSlop?: any;
   rippleColor?: string;
 }) => {
   const ripple = useRef(new Animated.Value(0)).current;
 
   const handlePress = useCallback(() => {
-    // ⚡ FIX: fire the action FIRST so it feels instant
-    onPress?.();
+    onPress?.(); 
     ripple.setValue(0);
     Animated.timing(ripple, {
       toValue: 1,
@@ -426,10 +462,7 @@ const RippleButton = ({
     }).start();
   }, [onPress, ripple]);
 
-  const scale = ripple.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.15, 1],
-  });
+  const scale = ripple.interpolate({ inputRange: [0, 1], outputRange: [0.15, 1] });
   const opacity = ripple.interpolate({
     inputRange: [0, 0.15, 0.6, 1],
     outputRange: [0, 0.85, 0.45, 0],
@@ -439,8 +472,7 @@ const RippleButton = ({
     <TouchableOpacity
       onPress={handlePress}
       activeOpacity={activeOpacity}
-      hitSlop={hitSlop}
-      {...TOUCH_PROPS} // ⚡ FIX
+      {...TOUCH_PROPS}
       style={[style, { overflow: "hidden", borderRadius: rippleSize / 2 }]}
     >
       <Animated.View
@@ -466,230 +498,397 @@ const RippleButton = ({
   );
 };
 
-// ── PlayerControlsBlock ─────────────────────────────────────────────────────
-type PlayerControlsBlockProps = {
-  songId: string | number;
-  title: string;
-  artist: string;
-  isPlaying: boolean;
-  isBuffering?: boolean;
-  isFav: boolean;
-  position: number;
-  duration: number;
-  onToggleFav?: () => void;
-  onOpenOptions?: () => void;
-  onPlayPause?: () => void;
-  onPrev?: () => void;
-  onNext?: () => void;
-  onSeek?: (seconds: number) => void;
-  onOpenAlbum?: () => void;
-  onDark: boolean;
-};
+// Lyrics Overlay
+// src/components/player/Fullscreen.tsx
 
-const PlayerControlsBlock = React.memo(({
-  songId,
-  title,
-  artist,
-  isPlaying,
-  isBuffering = false,
-  isFav,
-  position,
-  duration,
-  onToggleFav,
-  onOpenOptions,
-  onPlayPause,
-  onPrev,
-  onNext,
-  onSeek,
-  onOpenAlbum,
-  onDark,
-}: PlayerControlsBlockProps) => {
-  const theme = useTheme();
-  const remaining = Math.max(0, (duration || 0) - (position || 0));
+// Lyrics Overlay
+const LyricsOverlay = ({
+  visible, onClose, songId, song, title, artist, uri, onDark, position, duration, onSeek, isPlaying
+}: {
+  visible: boolean; onClose: () => void; songId: string | number; song?: any; title?: string; artist?: string; uri?: string; onDark: boolean; position?: number; duration?: number; onSeek?: (time: number) => void; isPlaying?: boolean;
+}) => {
+  const insets = useSafeAreaInsets();
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  const fg = onDark ? "#FFFFFF" : theme.text;
-  const fgMuted = onDark ? "rgba(232, 226, 226, 0.48)" : theme.textSecondary;
-  const fgFaint = onDark ? "rgba(255,255,255,0.6)" : theme.textSecondary;
+  useEffect(() => {
+    if (visible) {
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [visible, fadeAnim]);
 
-  const trackBg = onDark ? "rgba(174, 176, 177, 0.13)" : "rgba(0,0,0,0.08)";
-  const progressBg = onDark ? "rgba(240, 244, 245, 0.48)" : "rgba(0,0,0,0.4)";
-  const rippleColor = onDark ? "#000000" : "rgba(0,0,0,0.15)";
-  const bottomIconColor = onDark
-    ? "rgba(255,255,255,0.6)"
-    : theme.textSecondary;
+  if (!visible) return null;
+
+  const artworkUri = song?.artwork ?? song?.albumArt ?? null;
 
   return (
-    <View>
-      <View style={blockStyles.infoContainer}>
-        <View style={blockStyles.titleRow}>
-          <View style={blockStyles.titleTextContainer}>
-            <MarqueeTexts
-              key={`${songId}|${title}|${artist}`}
-              lines={[
-                {
-                  text: title,
-                  style: [blockStyles.title, { color: fg }],
-                  scroll: wordCount(title) >= TITLE_SCROLL_MIN_WORDS,
-                  onPress: onOpenAlbum,
-                },
-                {
-                  text: artist,
-                  style: [blockStyles.artist, { color: fgMuted }],
-                  scroll: wordCount(artist) >= ARTIST_SCROLL_MIN_WORDS,
-                  onPress: onOpenAlbum,
-                },
-              ]}
-              speed={35}
-              pause={MARQUEE_PAUSE_MS}
-              startDelay={MARQUEE_START_DELAY_MS}
-            />
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: onDark ? "#0a0a0a" : "#f2f2f7",
+            opacity: fadeAnim,
+          },
+        ]}
+      >
+        <View style={[lyricsStyles.header, { paddingTop: insets.top + 16 }]}>
+          <View style={lyricsStyles.artworkWrap}>
+            {artworkUri ? (
+              <Image source={{ uri: artworkUri }} style={lyricsStyles.artwork} />
+            ) : (
+              <View style={[lyricsStyles.artwork, { backgroundColor: "rgba(255,255,255,0.1)" }]} />
+            )}
           </View>
 
-          <TouchableOpacity
-            onPress={onToggleFav}
-            {...TOUCH_PROPS} // ⚡ FIX
-            style={[
-              blockStyles.iconButton,
-              {
-                backgroundColor: isFav
-                  ? "transparent"
-                  : onDark
-                    ? "rgba(255,255,255,0.15)"
-                    : "rgba(0,0,0,0.08)",
-              },
-            ]}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            activeOpacity={0.7}
-          >
-            {isFav ? (
-              <Image
-                source={FAVOURITED_ICON}
-                style={{ width: 27, height: 27 }}
-                resizeMode="contain"
-                fadeDuration={0}
-              />
-            ) : (
-              <BoldStar size={14} thickness={0.1} color={fg} />
-            )}
-          </TouchableOpacity>
+          <View style={lyricsStyles.textWrap}>
+            <Text numberOfLines={1} style={[lyricsStyles.title, { color: onDark ? "#fff" : "#000" }]}>
+              {title || "Unknown Title"}
+            </Text>
+            <Text numberOfLines={1} style={[lyricsStyles.artist, { color: onDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)" }]}>
+              {artist || "Unknown Artist"}
+            </Text>
+          </View>
 
-          <TouchableOpacity
-            onPress={onOpenOptions}
-            {...TOUCH_PROPS} // ⚡ FIX
-            style={[
-              blockStyles.iconButton,
-              blockStyles.dotsButton,
-              {
-                backgroundColor: onDark
-                  ? "rgba(255,255,255,0.15)"
-                  : "rgba(0,0,0,0.08)",
-              },
-            ]}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            activeOpacity={0.7}
-          >
-            <EllipsisIcon size={16} color={fg} />
+          <TouchableOpacity onPress={onClose} style={lyricsStyles.closeBtn} hitSlop={HIT_12}>
+            <CloseIcon size={24} color={onDark ? "#fff" : "#000"} />
           </TouchableOpacity>
         </View>
-      </View>
 
-      <View style={blockStyles.progressContainer}>
-        <ProgressBar
+        <View style={{ flex: 1 }}>
+          <LyricsView 
+            songId={String(songId)} 
+            song={song} 
+            title={title} 
+            artist={artist} 
+            uri={uri} 
+            isVideo={false}
+            position={position}
+            duration={duration}
+            onSeek={onSeek} 
+            isPlaying={isPlaying} 
+          />
+        </View>
+      </Animated.View>
+    </Modal>
+  );
+};
+
+const lyricsStyles = StyleSheet.create({
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+  artworkWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    overflow: "hidden",
+    marginRight: 16,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  artwork: {
+    width: "100%",
+    height: "100%",
+  },
+  textWrap: {
+    flex: 1,
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontFamily: SF.semibold,
+    ...iosWeight("700"),
+    marginBottom: 4,
+  },
+  artist: {
+    fontSize: 14,
+    fontFamily: SF.regular,
+    ...iosWeight("400"),
+  },
+  closeBtn: {
+    padding: 8,
+    alignSelf: "flex-start",
+    marginTop: 4,
+  },
+});
+
+// PlayerControlsBlock
+const PlayerControlsBlock = React.memo(
+  ({
+    songId,
+    title,
+    song, 
+    artist,
+    isPlaying,
+    isBuffering = false,
+    isFav,
+    position,
+    duration,
+    onToggleFav,
+    onOpenOptions,
+    onPlayPause,
+    onPrev,
+    onNext,
+    onSeek,
+    onOpenAlbum,
+    onDark,
+    isRepeatOne = false,
+    onToggleRepeat,
+    onOpenQueue,
+  }: {
+    songId: string | number;
+    title: string;
+    song?: any;
+    artist: string;
+    isPlaying: boolean;
+    isBuffering?: boolean;
+    isFav: boolean;
+    position: number;
+    duration: number;
+    onToggleFav?: () => void;
+    onOpenOptions?: () => void;
+    onPlayPause?: () => void;
+    onPrev?: () => void;
+    onNext?: () => void;
+    onSeek?: (seconds: number) => void;
+    onOpenAlbum?: () => void;
+    onDark: boolean;
+    isRepeatOne?: boolean;
+    onToggleRepeat?: () => void;
+    onOpenQueue?: () => void;
+  }) => {
+    const theme = useTheme();
+    const remaining = Math.max(0, (duration || 0) - (position || 0));
+    const [showLyrics, setShowLyrics] = useState(false); 
+
+    // ✅ Auto close when the song changes
+    useEffect(() => {
+      if (showLyrics) {
+        setShowLyrics(false);
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [songId]);
+const isRemoteSong = (song: any): boolean => {
+  const uri = String(song?.uri ?? song?.path ?? "").trim();
+  return /^https?:\/\//i.test(uri);
+};
+   const isRemote = isRemoteSong(song);
+const hasLyricsRaw = useLyricsAvailability(String(songId), song, title, artist);
+// Remote (streaming) songs → no lyrics. Local files → keep lyrics.
+const hasLyrics = !isRemote && hasLyricsRaw;
+    const fg = onDark ? "#FFFFFF" : theme.text;
+    const fgMuted = onDark ? "rgba(232, 226, 226, 0.48)" : theme.textSecondary;
+    const fgFaint = onDark ? "rgba(255,255,255,0.6)" : theme.textSecondary;
+    const trackBg = onDark ? "rgba(174, 176, 177, 0.13)" : "rgba(0,0,0,0.08)";
+    const progressBg = onDark ? "rgba(240, 244, 245, 0.48)" : "rgba(0,0,0,0.4)";
+    const rippleColor = onDark ? "#000000" : "rgba(0,0,0,0.15)";
+    const iconBg = onDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.08)";
+    const bottomIconColor = onDark ? "rgba(255,255,255,0.6)" : theme.textSecondary;
+
+    return (
+      <View style={{ flex: 1 }}>
+        <View>
+          {/* title / artist + favourite + 3-dot */}
+          <View style={blockStyles.infoContainer}>
+            <View style={blockStyles.titleRow}>
+              <View style={blockStyles.titleTextContainer}>
+                <MarqueeTexts
+                  key={`${songId}|${title}|${artist}`}
+                  lines={[
+                    {
+                      text: title,
+                      style: [blockStyles.title, { color: fg }],
+                      scroll: wordCount(title) >= SCROLL_MIN_WORDS,
+                      onPress: onOpenAlbum,
+                    },
+                    {
+                      text: artist,
+                      style: [blockStyles.artist, { color: fgMuted }],
+                      scroll: wordCount(artist) >= SCROLL_MIN_WORDS,
+                      onPress: onOpenAlbum,
+                    },
+                  ]}
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={onToggleFav}
+                {...TOUCH_PROPS}
+                style={[
+                  blockStyles.iconButton,
+                  { backgroundColor: isFav ? "transparent" : iconBg },
+                ]}
+                hitSlop={HIT_10}
+                activeOpacity={0.7}
+              >
+                {isFav ? (
+                  <Image
+                    source={FAVOURITED_ICON}
+                    style={{ width: 27, height: 27 }}
+                    resizeMode="contain"
+                    fadeDuration={0}
+                  />
+                ) : (
+                  <BoldStar size={14} thickness={0.1} color={fg} />
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={onOpenOptions}
+                {...TOUCH_PROPS}
+                style={[
+                  blockStyles.iconButton,
+                  blockStyles.dotsButton,
+                  { backgroundColor: iconBg },
+                ]}
+                hitSlop={HIT_10}
+                activeOpacity={0.7}
+              >
+                <EllipsisIcon size={16} color={fg} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* progress */}
+          <View style={blockStyles.progressContainer}>
+            <ProgressBar
+              position={position}
+              duration={duration}
+              loading={isBuffering}
+              onSeek={onSeek}
+              trackColor={trackBg}
+              fillColor={progressBg}
+            />
+            <View style={blockStyles.timeRow}>
+              <Text style={[blockStyles.timeText, { color: fgFaint }]}>
+                {formatDuration(position)}
+              </Text>
+              <Text style={[blockStyles.timeText, { color: fgFaint }]}>
+                -{formatDuration(remaining)}
+              </Text>
+            </View>
+          </View>
+
+          {/* prev / play / next */}
+          <View style={blockStyles.controlsContainer}>
+            <RippleButton
+              onPress={onPrev}
+              style={blockStyles.controlBtn}
+              rippleSize={72}
+              activeOpacity={0.75}
+              rippleColor={rippleColor}
+            >
+              <BackwardIcon size={47} color={fg} />
+            </RippleButton>
+
+            <RippleButton
+              onPress={onPlayPause}
+              style={blockStyles.playButton}
+              rippleSize={108}
+              activeOpacity={0.85}
+              rippleColor={rippleColor}
+            >
+              {isPlaying ? (
+                <PauseIcon size={60} color={fg} />
+              ) : (
+                <PlayIcon size={56} color={fg} />
+              )}
+            </RippleButton>
+
+            <RippleButton
+              onPress={onNext}
+              style={blockStyles.controlBtn}
+              rippleSize={72}
+              activeOpacity={0.75}
+              rippleColor={rippleColor}
+            >
+              <ForwardIcon size={47} color={fg} />
+            </RippleButton>
+          </View>
+
+          {/* lyrics / repeat / cast / queue */}
+          <View style={blockStyles.bottomRow}>
+            {[
+              hasLyrics === true && {
+                key: "lyrics",
+                onPress: () => setShowLyrics(true), 
+                icon: <LyricsIcon size={27} color={bottomIconColor} />,
+              },
+              {
+                key: "repeat",
+                onPress: onToggleRepeat,
+                icon: (
+                  <RepeatIcon
+                    size={23}
+                    one={isRepeatOne}
+                    color={isRepeatOne ? "#FFFFFF" : bottomIconColor}
+                  />
+                ),
+              },
+              {
+                key: "cast",
+                onPress: undefined,
+                icon: <CastIcon size={23} color={bottomIconColor} />,
+              },
+              {
+                key: "queue",
+                onPress: onOpenQueue,
+                icon: <QueueIcon size={23} color={bottomIconColor} />,
+              },
+            ]
+              .filter(Boolean) 
+              .map(({ key, onPress, icon }: any) => (
+                <TouchableOpacity
+                  key={key}
+                  style={blockStyles.bottomBtn}
+                  onPress={onPress}
+                  activeOpacity={0.7}
+                  {...TOUCH_PROPS}
+                  hitSlop={HIT_12}
+                >
+                  {icon}
+                </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Lyrics Overlay renders ON TOP of player */}
+        <LyricsOverlay
+          visible={showLyrics}
+          onClose={() => setShowLyrics(false)}
+          songId={songId}
+          song={song}       
+          title={title}     
+          artist={artist}   
+          uri={song?.uri}   
+          onDark={onDark}
           position={position}
           duration={duration}
-          loading={isBuffering}
           onSeek={onSeek}
-          trackColor={trackBg}
-          fillColor={progressBg}
+           isPlaying={isPlaying}
         />
-        <View style={blockStyles.timeRow}>
-          <Text style={[blockStyles.timeText, { color: fgFaint }]}>
-            {formatDuration(position)}
-          </Text>
-          <Text style={[blockStyles.timeText, { color: fgFaint }]}>
-            -{formatDuration(remaining)}
-          </Text>
-        </View>
       </View>
-
-      <View style={blockStyles.controlsContainer}>
-        <RippleButton
-          onPress={onPrev}
-          style={blockStyles.controlBtn}
-          rippleSize={72}
-          activeOpacity={0.75}
-          rippleColor={rippleColor}
-        >
-          <BackwardIcon size={47} color={fg} />
-        </RippleButton>
-
-        <RippleButton
-          onPress={onPlayPause}
-          style={blockStyles.playButton}
-          rippleSize={108}
-          activeOpacity={0.85}
-          rippleColor={rippleColor}
-        >
-          {isPlaying ? (
-            <PauseIcon size={60} color={fg} />
-          ) : (
-            <PlayIcon size={56} color={fg} />
-          )}
-        </RippleButton>
-
-        <RippleButton
-          onPress={onNext}
-          style={blockStyles.controlBtn}
-          rippleSize={72}
-          activeOpacity={0.75}
-          rippleColor={rippleColor}
-        >
-          <ForwardIcon size={47} color={fg} />
-        </RippleButton>
-      </View>
-
-      <View style={blockStyles.bottomRow}>
-        <TouchableOpacity
-          style={blockStyles.bottomBtn}
-          onPress={() => showToast("Lyrics feature soon...")}
-          activeOpacity={0.7}
-          {...TOUCH_PROPS} // ⚡ FIX
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <LyricsIcon size={27} color={bottomIconColor} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={blockStyles.bottomBtn}
-          activeOpacity={0.7}
-          {...TOUCH_PROPS} // ⚡ FIX
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <CastIcon size={23} color={bottomIconColor} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={blockStyles.bottomBtn}
-          onPress={() => showToast("Queue feature soon...")}
-          activeOpacity={0.7}
-          {...TOUCH_PROPS} // ⚡ FIX
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <QueueIcon size={23} color={bottomIconColor} />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-});
+    );
+  },
+);
 
 const blockStyles = StyleSheet.create({
   infoContainer: { paddingLeft: 30, marginTop: 33 },
   titleRow: { flexDirection: "row", alignItems: "center" },
-  titleTextContainer: {
-    width: "65%",
-    position: "relative",
-    overflow: "hidden",
-  },
+  titleTextContainer: { width: "65%", position: "relative", overflow: "hidden" },
   title: {
     fontSize: 20,
     fontFamily: SF.semibold,
@@ -711,16 +910,11 @@ const blockStyles = StyleSheet.create({
     marginLeft: 12,
   },
   dotsButton: { marginLeft: 16 },
-  progressContainer: {
-    paddingHorizontal: 30,
-    marginBottom: 16,
-    marginTop: 13,
-  },
+  progressContainer: { paddingHorizontal: 30, marginBottom: 16, marginTop: 13 },
   timeRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: 4,
-    marginTop: 0,
   },
   timeText: {
     fontSize: 12,
@@ -732,7 +926,6 @@ const blockStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 0,
     marginBottom: 4,
     gap: 18,
   },
@@ -755,8 +948,6 @@ const blockStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-evenly",
-    paddingHorizontal: 0,
-    marginTop: 0,
   },
   bottomBtn: {
     width: 56,
@@ -766,7 +957,7 @@ const blockStyles = StyleSheet.create({
   },
 });
 
-// ── ExpandedPreview (MEMOIZED) ──────────────────────────────────────────────
+// ExpandedPreview 
 export const ExpandedPreview = React.memo(
   ({
     itemKey,
@@ -780,10 +971,14 @@ export const ExpandedPreview = React.memo(
     onOpenOptions,
     playPause,
     next,
-    hasNext,
     prev,
     seek,
+    position: positionProp,
+    duration: durationProp,
     onDark,
+    isRepeatOne,
+    onToggleRepeat,
+    onOpenQueue,
   }: {
     itemKey: string | number;
     isVideo: boolean;
@@ -796,27 +991,46 @@ export const ExpandedPreview = React.memo(
     onOpenOptions: () => void;
     playPause: () => void;
     next: () => void;
-    hasNext?: boolean;
     prev: () => void;
     seek: (seconds: number) => void;
+    position?: number;
+    duration?: number;
     onDark: boolean;
+    isRepeatOne?: boolean;
+    onToggleRepeat?: () => void;
+    onOpenQueue?: () => void;
   }) => {
-    const musicPos = usePlayerStore((s) => s.position);
-    const musicDur = usePlayerStore((s) => s.duration);
+    const storeMusicPos = usePlayerStore((s) => s.position);
+    const storeMusicDur = usePlayerStore((s) => s.duration);
     const musicBuffering = usePlayerStore((s) => s.isBuffering);
     const videoPos = useVideoBridge((s) => s.position);
     const videoDur = useVideoBridge((s) => s.duration);
 
+    const currentTrack = usePlayerStore((s) => s.currentTrack);
+
+    const position = isVideo
+      ? (typeof positionProp === "number" ? positionProp : videoPos)
+      : (typeof positionProp === "number" ? positionProp : storeMusicPos);
+
+    const duration = isVideo
+      ? (typeof durationProp === "number" && durationProp > 0
+          ? durationProp
+          : videoDur)
+      : (typeof durationProp === "number" && durationProp > 0
+          ? durationProp
+          : storeMusicDur);
+
     return (
       <PlayerControlsBlock
         songId={itemKey}
+        song={currentTrack}
         title={title}
         artist={artist}
         isPlaying={isPlaying}
         isBuffering={isVideo ? false : musicBuffering}
         isFav={isFav}
-        position={isVideo ? videoPos : musicPos}
-        duration={isVideo ? videoDur : musicDur}
+        position={position}
+        duration={duration}
         onToggleFav={onToggleFav}
         onOpenOptions={onOpenOptions}
         onPlayPause={playPause}
@@ -825,12 +1039,15 @@ export const ExpandedPreview = React.memo(
         onSeek={seek}
         onOpenAlbum={onOpenAlbum}
         onDark={onDark}
+        isRepeatOne={isRepeatOne}
+        onToggleRepeat={onToggleRepeat}
+        onOpenQueue={onOpenQueue}
       />
     );
   },
 );
 
-// ── SpinSkipButton ──────────────────────────────────────────────────────────
+// SpinSkipButton
 const SpinSkipButton = ({
   direction,
   onPress,
@@ -843,8 +1060,7 @@ const SpinSkipButton = ({
   const spin = useRef(new Animated.Value(0)).current;
 
   const handlePress = () => {
-    // ⚡ FIX: fire action first
-    onPress();
+    onPress(); 
     spin.stopAnimation();
     spin.setValue(0);
     Animated.timing(spin, {
@@ -869,7 +1085,7 @@ const SpinSkipButton = ({
     <TouchableOpacity
       onPress={handlePress}
       activeOpacity={0.7}
-      {...TOUCH_PROPS} // ⚡ FIX
+      {...TOUCH_PROPS}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       style={{
         width: circle,
@@ -884,13 +1100,7 @@ const SpinSkipButton = ({
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
-            {
-              transform: [
-                { translateY: pivot },
-                { rotate },
-                { translateY: -pivot },
-              ],
-            },
+            { transform: [{ translateY: pivot }, { rotate }, { translateY: -pivot }] },
           ]}
         >
           <Ring size={size} color="#fff" />
@@ -903,7 +1113,7 @@ const SpinSkipButton = ({
   );
 };
 
-// ── ProgressSection ─────────────────────────────────────────────────────────
+// ProgressSection
 const ProgressSection = React.memo(function ProgressSection({
   isLandscape,
   insets,
@@ -937,8 +1147,8 @@ const ProgressSection = React.memo(function ProgressSection({
         fs.bottom,
         {
           bottom: insets.bottom + (isLandscape ? 26 : 44),
-          left: insets.left + (isLandscape ? 28 : 28),
-          right: insets.right + (isLandscape ? 28 : 28),
+          left: insets.left + 28,
+          right: insets.right + 28,
           opacity: chromeAnim,
           transform: [{ translateY }],
         },
@@ -972,18 +1182,16 @@ const ProgressSection = React.memo(function ProgressSection({
   );
 });
 
-// ── FullscreenPlayer ────────────────────────────────────────────────────────
+// FullscreenPlayer (video)
 export const FullscreenPlayer = React.memo(function FullscreenPlayer({
   title,
   artist,
-  bgColor,
   thumbUri,
   onClose,
   onCollapse,
 }: {
   title: string;
   artist: string;
-  bgColor?: string;
   thumbUri?: string | null;
   onClose: () => void;
   onCollapse: () => void;
@@ -992,24 +1200,15 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
   const insets = useSafeAreaInsets();
 
   const player = useVideoBridge((s) => s.player);
-  const bridgeIsPlaying = useVideoBridge((s) => s.isPlaying);
+  const isPlaying = useVideoBridge((s) => s.isPlaying);
   const muted = useVideoBridge((s) => s.muted);
   const volume = useVideoBridge((s) => s.volume);
-
   const onToggleMute = useVideoBridge((s) => s.toggleMute);
   const onTogglePlay = useVideoBridge((s) => s.togglePlay);
   const onSkip = useVideoBridge((s) => s.skip);
   const onSeek = useVideoBridge((s) => s.seekTo);
 
-  const isPlaying = bridgeIsPlaying;
-
-  const handlePlayPause = useCallback(() => {
-    try {
-      onTogglePlay();
-    } catch (error) {
-      console.warn("[Fullscreen] Play/pause failed:", error);
-    }
-  }, [onTogglePlay]);
+  const isLandscape = win.width > win.height;
 
   const collapseRef = useRef(onCollapse);
   collapseRef.current = onCollapse;
@@ -1028,7 +1227,9 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
     extrapolate: "clamp",
   });
 
-  // ⚡ FIX: non-capture, higher threshold, no capture phase negotiation
+  const springBack = () =>
+    Animated.spring(dragY, { toValue: 0, friction: 9, useNativeDriver: true }).start();
+
   const swipePan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) =>
@@ -1046,31 +1247,18 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
             useNativeDriver: true,
           }).start(() => collapseRef.current());
         } else {
-          Animated.spring(dragY, {
-            toValue: 0,
-            friction: 9,
-            useNativeDriver: true,
-          }).start();
+          springBack();
         }
       },
-      onPanResponderTerminate: () => {
-        Animated.spring(dragY, {
-          toValue: 0,
-          friction: 9,
-          useNativeDriver: true,
-        }).start();
-      },
+      onPanResponderTerminate: springBack,
     }),
   ).current;
 
-  const isLandscape = win.width > win.height;
-
   const [show, setShow] = useState(true);
-  const autoHide = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const chromeAnim = useRef(new Animated.Value(1)).current;
-  // ⚡ FIX: keep ref of show so bump can be stable and avoid re-renders
   const showRef = useRef(show);
   showRef.current = show;
+  const autoHide = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chromeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     Animated.timing(chromeAnim, {
@@ -1081,7 +1269,6 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
     }).start();
   }, [show, chromeAnim]);
 
-  // ⚡ FIX: stable bump (no dep on `show`) — avoids re-render on each tap
   const bump = useCallback(() => {
     if (!showRef.current) setShow(true);
     if (autoHide.current) clearTimeout(autoHide.current);
@@ -1121,7 +1308,6 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
   const skipSize = isLandscape ? 46 : 40;
   const centerGap = isLandscape ? 56 : 48;
 
-  // ⚡ FIX: stable handler wrappers so memoized children don't re-render
   const handleSkipBack = useCallback(() => {
     bump();
     onSkip(-10);
@@ -1134,8 +1320,12 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
 
   const handleCenterPlay = useCallback(() => {
     bump();
-    handlePlayPause();
-  }, [bump, handlePlayPause]);
+    try {
+      onTogglePlay();
+    } catch (error) {
+      console.warn("[Fullscreen] Play/pause failed:", error);
+    }
+  }, [bump, onTogglePlay]);
 
   const handleToggleMute = useCallback(() => {
     bump();
@@ -1152,8 +1342,6 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
       }}
       {...swipePan.panHandlers}
     >
-      {/* ⚡ FIX: background tap layer as plain View with onStartShouldSetResponder
-          instead of nested Pressable — no responder negotiation overhead */}
       <View style={StyleSheet.absoluteFill}>
         {player ? (
           <VideoView
@@ -1165,26 +1353,22 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
             pointerEvents="none"
           />
         ) : thumbUri ? (
-          <View style={StyleSheet.absoluteFill}>
-            <Image
-              source={{ uri: thumbUri }}
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                width: win.width,
-                height: win.width,
-                marginTop: -win.width / 2,
-                marginLeft: -win.width / 2,
-              }}
-              resizeMode="cover"
-            />
-          </View>
+          <Image
+            source={{ uri: thumbUri }}
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              width: win.width,
+              height: win.width,
+              marginTop: -win.width / 2,
+              marginLeft: -win.width / 2,
+            }}
+            resizeMode="cover"
+          />
         ) : null}
       </View>
 
-      {/* ⚡ FIX: tap-to-toggle layer placed as its own sibling so it never
-          sits underneath the controls; controls are rendered after it */}
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={toggleChrome}
@@ -1207,10 +1391,7 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
           style={[fs.centerRow, { opacity: chromeAnim }]}
           pointerEvents="box-none"
         >
-          <View
-            style={[fs.centerInner, { gap: centerGap }]}
-            pointerEvents="box-none"
-          >
+          <View style={[fs.centerInner, { gap: centerGap }]} pointerEvents="box-none">
             <SpinSkipButton
               direction="backward"
               size={skipSize}
@@ -1220,7 +1401,7 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
             <TouchableOpacity
               onPress={handleCenterPlay}
               activeOpacity={0.8}
-              {...TOUCH_PROPS} // ⚡ FIX
+              {...TOUCH_PROPS}
               style={[
                 fs.playBtn,
                 {
@@ -1261,9 +1442,9 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
         >
           <TouchableOpacity
             onPress={onClose}
-            {...TOUCH_PROPS} // ⚡ FIX
+            {...TOUCH_PROPS}
             style={fs.topBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HIT_12}
             activeOpacity={0.7}
           >
             <CloseIcon size={22} color="#fff" />
@@ -1271,9 +1452,9 @@ export const FullscreenPlayer = React.memo(function FullscreenPlayer({
 
           <TouchableOpacity
             onPress={handleToggleMute}
-            {...TOUCH_PROPS} // ⚡ FIX
+            {...TOUCH_PROPS}
             style={fs.topBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HIT_12}
             activeOpacity={0.7}
           >
             {muted ? (
@@ -1326,20 +1507,14 @@ const fs = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  playBtn: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  playBtn: { alignItems: "center", justifyContent: "center" },
   topRow: {
     position: "absolute",
-    top: 18,
-    left: 28,
-    right: 28,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  bottom: { position: "absolute", left: 32, right: 32, bottom: 14 },
+  bottom: { position: "absolute" },
   title: {
     color: "#fff",
     fontSize: 19,

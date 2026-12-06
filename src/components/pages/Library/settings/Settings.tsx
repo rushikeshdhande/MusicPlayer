@@ -18,15 +18,14 @@ import Svg, { Path } from "react-native-svg";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { useSettingsStore } from "../core/stores/settingsStore";
-import { useExtraSettings } from "../core/stores/extraSettingsStore";
-import { useMediaScanner } from "../core/hooks/useMediaScanner";
-import { safeGoBack } from "../core/utils/navigation";
-import { showToast } from "../core/utils/toast";
-import type { ThemeMode } from "../core/types";
-import TopStatusGlass from "./TopStatusGlass";
-import { getOtaInfo, checkForUpdatesManually } from "../../scripts/OtaUpdater";
+import { useTheme } from "../../../../core/hooks/useTheme";
+import { useSettingsStore } from "../../../../core/stores/settingsStore";
+import { useExtraSettings } from "../../../../core/stores/extraSettingsStore";
+import { useMediaScanner } from "../../../../core/hooks/useMediaScanner";
+import { safeGoBack } from "../../../../core/utils/navigation";
+import { showToast } from "../../../../core/utils/toast";
+import type { ThemeMode } from "../../../../core/types";
+import TopStatusGlass from "../../../TopStatusGlass";
 
 const SYSTEM_FONT = Platform.select({
   ios: "System",
@@ -39,6 +38,7 @@ const SWITCH_COLOR = "#007AFF";
 
 const PORTFOLIO_FALLBACK = "https://rushikeshdhande.in/";
 const CONTACT_EMAIL = "rushicdhande@gmail.com";
+const SUPPORT_WHATSAPP = "919322069899";
 
 const THEME_OPTIONS: { key: ThemeMode; label: string }[] = [
   { key: "light", label: "Light" },
@@ -243,13 +243,15 @@ function SettingsModal({
     >
       <Pressable style={styles.modalBackdrop} onPress={onClose}>
         <Pressable
-          style={[
-            styles.modalCard,
-            {
-              backgroundColor: isDark ? "#1c1c1e" : "#ffffff",
-              borderColor: isDark ? "#38383a" : "#e5e5ea",
-            },
-          ]}
+     // ThemePopup
+style={[
+  styles.modalCard,
+  {
+    backgroundColor: isDark ? "#1c1c1e" : "#ffffff",
+    borderColor: isDark ? "#38383a" : "#e5e5ea",
+    paddingBottom: 6,
+  },
+]}
           onPress={(e) => e.stopPropagation()}
         >
           {view?.title ? (
@@ -385,28 +387,7 @@ function ThemePopup({
               </TouchableOpacity>
             );
           })}
-
-          <View
-            style={[
-              styles.modalDivider,
-              { backgroundColor: isDark ? "#38383a" : "#e5e5ea" },
-            ]}
-          />
-
-          <TouchableOpacity
-            onPress={onClose}
-            activeOpacity={0.6}
-            style={styles.modalOption}
-          >
-            <Text
-              style={[
-                styles.modalOptionText,
-                { color: accent, fontWeight: "600" },
-              ]}
-            >
-              Cancel
-            </Text>
-          </TouchableOpacity>
+ 
         </Pressable>
       </Pressable>
     </Modal>
@@ -436,15 +417,16 @@ export default function SettingsScreen() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
 
-  const appVersion =
-    Application.nativeApplicationVersion ??
-    Constants.expoConfig?.version ??
-    "1.0.0";
-  const otaInfo = getOtaInfo();
-
-  const otaBundleStatus = otaInfo.updateId
-    ? "OTA Update Active"
-    : "Embedded APK Bundle";
+  // Latest / current app version only
+const appVersion =
+  Constants.expoConfig?.version ??
+  Application.nativeApplicationVersion ??
+  "1.0.0";
+  // Android versionCode (iOS: build number) — only real values, no "Unknown"
+const versionCode: string | null =
+  Constants.expoConfig?.android?.versionCode != null
+    ? String(Constants.expoConfig.android.versionCode)
+    : (Application.nativeBuildVersion ?? null);
   const portfolioUrl = getPortfolioUrl();
 
   const currentThemeLabel =
@@ -463,7 +445,19 @@ export default function SettingsScreen() {
       showToast("Cannot open link");
     }
   }, [portfolioUrl]);
+const openSupportChat = useCallback(async () => {
+  const message = encodeURIComponent("Hi, I need support with the Music app.");
+  const appUrl = `whatsapp://send?phone=${SUPPORT_WHATSAPP}&text=${message}`;
+  const webUrl = `https://wa.me/${SUPPORT_WHATSAPP}?text=${message}`;
 
+  try {
+    // Try the WhatsApp app first, fall back to the web link
+    const hasApp = await Linking.canOpenURL(appUrl).catch(() => false);
+    await Linking.openURL(hasApp ? appUrl : webUrl);
+  } catch {
+    showToast("Cannot open WhatsApp");
+  }
+}, []);
   const openEmail = useCallback(async () => {
     try {
       const url = `mailto:${CONTACT_EMAIL}`;
@@ -497,38 +491,7 @@ export default function SettingsScreen() {
     },
     [s],
   );
-
-  const openResetModal = useCallback(() => {
-    setModal({
-      title: "Reset All Settings",
-      message:
-        "This will restore every option to its default value. Your media and favourites will not be affected.",
-      options: [
-        {
-          text: "Reset Everything",
-          destructive: true,
-          onPress: () => {
-            try {
-              s.setTheme("system");
-              s.setDynamicBg(true);
-              s.setAutoRescan(true);
-              s.setNotifications(true);
-              s.setDefaultSpeed(1);
-              s.setShuffle(false);
-              s.setRepeat("off");
-              s.setContinuePlayback(true);
-              s.setKeepAwake(false);
-              x.reset();
-              showToast("Settings reset");
-            } catch {
-              showToast("Reset failed");
-            }
-          },
-        },
-        { text: "Cancel" },
-      ],
-    });
-  }, [s, x]);
+ 
 
   return (
     <View
@@ -581,62 +544,36 @@ export default function SettingsScreen() {
           />
         </SettingsSection>
 
-        <SettingsSection title="About" theme={theme}>
-          <SettingsRow theme={theme} title="Version" value={appVersion} />
-          <SettingsRow
-            theme={theme}
-            title="Portfolio"
-            subtitle="Open in browser"
-            onPress={openPortfolio}
-          />
-          <SettingsRow
-            theme={theme}
-            title="Reset All Settings"
-            destructive
-            onPress={openResetModal}
-            isLast
-          />
-        </SettingsSection>
+  <SettingsSection title="About" theme={theme}>
+  <SettingsRow
+    theme={theme}
+    title="Get Support"
+    onPress={openSupportChat}
+    isLast
+  />
+</SettingsSection>
 
-        <SettingsSection title="Software Update" theme={theme}>
-          <SettingsRow
-            theme={theme}
-            title="Check for Updates"
-            subtitle="Check and download latest updates"
-            onPress={() => {
-              void checkForUpdatesManually();
-            }}
-          />
-
-          <SettingsRow
-            theme={theme}
-            title="Update Channel"
-            value={otaInfo.channel ?? "Unknown"}
-          />
-
-          <SettingsRow
-            theme={theme}
-            title="Runtime Version"
-            value={otaInfo.runtimeVersion ?? "Unknown"}
-          />
-
-          <SettingsRow
-            theme={theme}
-            title="Update Status"
-            value={!otaInfo.enabled ? "Disabled" : otaBundleStatus}
-          />
-
-          <SettingsRow
-            theme={theme}
-            title="Update ID"
-            value={
-              otaInfo.updateId
-                ? `${otaInfo.updateId.slice(0, 8)}...`
-                : "Embedded"
-            }
-            isLast
-          />
-        </SettingsSection>
+        {/* Footer */}
+        <View style={styles.footerSection}>
+          <Text
+            style={[
+              styles.footerContact,
+              { color: isDark ? "#8e8e93" : "#6e6e73" },
+            ]}
+          >
+            Version {appVersion}
+            {versionCode ? ` (${versionCode})` : ""}
+          </Text>
+          <Text
+            style={[
+              styles.footerContact,
+              { color: isDark ? "#8e8e93" : "#6e6e73", marginTop: 4 },
+            ]}
+          >
+            Copyright © {new Date().getFullYear()} Rushi Inc. All rights are
+            reserved.
+          </Text>
+        </View>
       </ScrollView>
 
       {/* Sticky Back Button */}
@@ -682,7 +619,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontFamily: SYSTEM_FONT,
     fontWeight: "600",
     textAlign: "center",
@@ -748,16 +685,16 @@ const styles = StyleSheet.create({
   },
 
   footerSection: {
-    marginTop: 40,
-    marginBottom: 24,
-    alignItems: "center",
-    paddingHorizontal: 24,
+    marginTop: 32,
+    marginBottom: 8,
+    alignItems: "flex-start",
+    paddingHorizontal: 32,
   },
   footerQuote: {
     fontSize: 15,
     fontFamily: SYSTEM_FONT,
     fontWeight: "600",
-    textAlign: "center",
+    textAlign: "left",
     lineHeight: 22,
     letterSpacing: 0.2,
     opacity: 0.85,
@@ -778,13 +715,13 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_FONT,
     fontWeight: "700",
     marginBottom: 6,
-    textAlign: "center",
+    textAlign: "left",
   },
   footerContact: {
-    fontSize: 12.5,
+    fontSize: 16,
     fontFamily: SYSTEM_FONT,
     fontWeight: "400",
-    textAlign: "center",
+    textAlign: "left",
     lineHeight: 18,
     opacity: 0.85,
   },
@@ -833,6 +770,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalOptionText: {
+    
     fontSize: 17,
     fontFamily: SYSTEM_FONT,
   },
@@ -850,4 +788,3 @@ const styles = StyleSheet.create({
     fontFamily: SYSTEM_FONT,
   },
 });
-

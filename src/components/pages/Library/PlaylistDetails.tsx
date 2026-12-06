@@ -1,4 +1,4 @@
-// src/screens/PlaylistDetailsScreen.tsx
+﻿// src/screens/PlaylistDetailsScreen.tsx
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
@@ -27,26 +27,26 @@ import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 
 import LibraryPageHeaders from "./LibraryPageHeaders";
-import { shareSong } from "../core/utils/shareUrl";
-import { useTheme } from "../core/hooks/useTheme";
-import { useUserName } from "../core/hooks/useUserName";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
+import { shareSong } from "../../../core/utils/shareUrl";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useUserName } from "../../../core/hooks/useUserName";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
 import {
   MUSIC_DEFAULT_IMAGE,
   PlayIcon,
   ShuffleIcon,
   UserPlaylistIcon,
-} from "../icons/Icons";
-import { showToast } from "../core/utils/toast";
+} from "../../../icons/Icons";
+import { showToast } from "../../../core/utils/toast";
 
 const FONT = "sans-serif";
 const STORAGE_PLAYLISTS = "@library_playlists";
 
-const SEARCH_ICON = require("../../assets/images/search.png");
-const MORE_ICON = require("../../assets/apple/moreicon.png");
+const SEARCH_ICON = require("../../../../assets/images/search.png");
+const MORE_ICON = require("../../../../assets/apple/moreicon.png");
 
 const LIGHT_THEME = {
   mode: "light" as const,
@@ -507,11 +507,11 @@ const handleShareSong = async () => {
     try {
       const songList = (playlist.songs ?? [])
         .slice(0, 5)
-        .map((s: any) => `• ${s.title}`)
+        .map((s: any) => `â€¢ ${s.title}`)
         .join("\n");
       await Share.share({
         title: playlist.name,
-        message: `🎵 ${playlist.name}\n\n${songList}${
+        message: `ðŸŽµ ${playlist.name}\n\n${songList}${
           (playlist.songs?.length ?? 0) > 5
             ? `\n... and ${(playlist.songs?.length ?? 0) - 5} more`
             : ""
@@ -658,10 +658,10 @@ const handleShareSong = async () => {
         <View style={styles.leftIcon}>
           {isCurrent ? (
             <Text style={[styles.playingDot, { color: COLORS.primary }]}>
-              ♪
+              â™ª
             </Text>
           ) : isFav ? (
-            <Text style={[styles.favStar, { color: COLORS.primary }]}>★</Text>
+            <Text style={[styles.favStar, { color: COLORS.primary }]}>â˜…</Text>
           ) : null}
         </View>
 
@@ -693,7 +693,7 @@ const handleShareSong = async () => {
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={styles.dotsHit}
         >
-          <Text style={styles.rowDots}>⋮</Text>
+          <Text style={styles.rowDots}>â‹®</Text>
         </TouchableOpacity>
       </TouchableOpacity>
     );
@@ -702,7 +702,7 @@ const handleShareSong = async () => {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <Text style={{ color: COLORS.textSecondary }}>Loading…</Text>
+        <Text style={{ color: COLORS.textSecondary }}>Loadingâ€¦</Text>
       </View>
     );
   }
@@ -719,7 +719,7 @@ const handleShareSong = async () => {
 
   return (
     <View style={styles.container}>
-      {/* ✅ Transparent floating header — back (left) · ⋮ (right) */}
+      {/* âœ… Transparent floating header â€” back (left) Â· â‹® (right) */}
       <LibraryPageHeaders
         colors={headerColors}
         topInset={insets.top}
@@ -771,12 +771,12 @@ const handleShareSong = async () => {
               />
               {query.length > 0 && (
                 <TouchableOpacity onPress={() => setQuery("")}>
-                  <Text style={styles.clearIcon}>✕</Text>
+                  <Text style={styles.clearIcon}>âœ•</Text>
                 </TouchableOpacity>
               )}
             </View>
 
-            {/* HERO — tap to change image */}
+            {/* HERO â€” tap to change image */}
             <TouchableOpacity
               style={styles.heroWrap}
               onPress={() => setImageMenuOpen(true)}
@@ -894,7 +894,7 @@ const handleShareSong = async () => {
                 onPress={handleRemoveArtwork}
               >
                 <Text style={[styles.optionText, { color: "#E53935" }]}>
-                  ⌫ Remove image
+                  âŒ« Remove image
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -935,12 +935,12 @@ const handleShareSong = async () => {
                 setTimeout(() => setSortOpen(true), 200);
               }}
             >
-              <Text style={styles.optionText}>🔀 Sort by</Text>
-              <Text style={styles.optionArrow}>›</Text>
+              <Text style={styles.optionText}>ðŸ”€ Sort by</Text>
+              <Text style={styles.optionArrow}>â€º</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.option} onPress={handleRename}>
-              <Text style={styles.optionText}>✎ Rename playlist</Text>
+              <Text style={styles.optionText}>âœŽ Rename playlist</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -951,7 +951,7 @@ const handleShareSong = async () => {
               }}
             >
               <Text style={[styles.optionText, { color: "#E53935" }]}>
-                ⌫ Delete playlist
+                âŒ« Delete playlist
               </Text>
             </TouchableOpacity>
 
@@ -985,7 +985,7 @@ const handleShareSong = async () => {
             </Text>
 
             <TouchableOpacity style={styles.option} onPress={handlePlayNext}>
-              <Text style={styles.optionText}>⏭ Play next</Text>
+              <Text style={styles.optionText}>â­ Play next</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -994,17 +994,17 @@ const handleShareSong = async () => {
             >
               <Text style={styles.optionText}>
                 {selectedSong && favorites[selectedSong.id]
-                  ? "♥  Remove from Favourites"
-                  : "♥  Add to Favourites"}
+                  ? "â™¥  Remove from Favourites"
+                  : "â™¥  Add to Favourites"}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.option} onPress={openAddToAnother}>
-              <Text style={styles.optionText}>＋ Add to another playlist</Text>
+              <Text style={styles.optionText}>ï¼‹ Add to another playlist</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.option} onPress={handleShareSong}>
-              <Text style={styles.optionText}>↗ Share song</Text>
+              <Text style={styles.optionText}>â†— Share song</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1012,7 +1012,7 @@ const handleShareSong = async () => {
               onPress={handleRemoveFromPlaylist}
             >
               <Text style={[styles.optionText, { color: "#E53935" }]}>
-                ⌫ Remove from this playlist
+                âŒ« Remove from this playlist
               </Text>
             </TouchableOpacity>
 
@@ -1060,7 +1060,7 @@ const handleShareSong = async () => {
                       active && { color: COLORS.primary, fontWeight: "700" },
                     ]}
                   >
-                    {active ? "✓  " : "     "}
+                    {active ? "âœ“  " : "     "}
                     {opt.label}
                   </Text>
                 </TouchableOpacity>
@@ -1218,14 +1218,14 @@ const handleShareSong = async () => {
               />
               {addMusicQuery.length > 0 && (
                 <TouchableOpacity onPress={() => setAddMusicQuery("")}>
-                  <Text style={styles.clearIcon}>✕</Text>
+                  <Text style={styles.clearIcon}>âœ•</Text>
                 </TouchableOpacity>
               )}
             </View>
 
             {filteredAllSongs.length === 0 ? (
               <View style={styles.empty}>
-                <Text style={styles.emptyStar}>♪</Text>
+                <Text style={styles.emptyStar}>â™ª</Text>
                 <Text style={styles.emptyTitle}>No songs found</Text>
                 <Text style={styles.emptySub}>
                   Scan your library first, then try again.
@@ -1271,7 +1271,7 @@ const handleShareSong = async () => {
                           added && { color: COLORS.primary },
                         ]}
                       >
-                        {added ? "✓" : "+"}
+                        {added ? "âœ“" : "+"}
                       </Text>
                     </TouchableOpacity>
                   );

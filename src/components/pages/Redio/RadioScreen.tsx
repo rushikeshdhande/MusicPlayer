@@ -10,26 +10,26 @@ import { View, StyleSheet, Animated, Image, Pressable } from "react-native";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import Header from "./Header";
-import TopStatusGlass from "./TopStatusGlass";
+import Header from "../../Header";
+import TopStatusGlass from "../../TopStatusGlass";
 
-import { useTheme } from "../core/hooks/useTheme";
-import { showToast } from "../core/utils/toast";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { showToast } from "../../../core/utils/toast";
 
 import {
   RadioStation,
   getBollywood2010Station,
-} from "../core/services/radio/radioApi";
+} from "../../../core/services/radio/radioApi";
 
-import { usePlayerStore } from "../core/stores/playerStore";
-import { useRadioStore } from "../core/stores/radioStore";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { useRadioStore } from "../../../core/stores/radioStore";
 
 import {
   startRadioStation,
   toggleRadioPlayback,
-} from "../core/services/radio/radioPlayer";
+} from "../../../core/services/radio/radioPlayer";
 
-const RADIO_IMAGE = require("../../assets/icons/redio.png");
+const RADIO_IMAGE = require("../../../../assets/icons/redio.png"); // ✅ resolves to assets/icons/redio.png
 
 const DEFAULT_COLORS = {
   background: "#000000",
@@ -131,6 +131,9 @@ export default function RadioScreen() {
                 fadeDuration={0}
               />
             </View>
+           
+           
+           
           </View>
         </Pressable>
       </View>
@@ -158,6 +161,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap", 
     justifyContent: "flex-start",
     gap: 12,
   },

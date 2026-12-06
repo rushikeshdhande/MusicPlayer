@@ -3,11 +3,11 @@ import React, { useMemo, useRef } from "react";
 import { View, Text, StyleSheet, Animated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import Header from "./Header";
-import { useTheme } from "../core/hooks/useTheme";
+import Header from "../../Header";
+import { useTheme } from "../../../core/hooks/useTheme";
 // 👇 Import TopStatusGlass
-import TopStatusGlass from "./TopStatusGlass";
-
+import TopStatusGlass from "../../TopStatusGlass";
+import { useScrollToTop } from "@react-navigation/native";
 const FONT = "serif";
 
 const DEFAULT_COLORS = {
@@ -40,13 +40,15 @@ export default function NewScreen() {
       }),
     [scrollY],
   );
-
+const scrollRef = useRef<any>(null);
+useScrollToTop(scrollRef);
   return (
     <View style={styles.container}>
       {/* ✅ Floating header, transparent over the status bar */}
       <Header title="New" scrollY={scrollY} />
 
       <Animated.ScrollView
+       ref={scrollRef} 
         // ✅ Added insets.top so content sits below the notch/status bar
         contentContainerStyle={[styles.content, { paddingTop: 75 + insets.top }]}
         showsVerticalScrollIndicator={false}

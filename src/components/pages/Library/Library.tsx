@@ -1,4 +1,4 @@
-// src/screens/LibraryScreen.tsx
+﻿// src/screens/LibraryScreen.tsx
 import React, {
   useEffect,
   useState,
@@ -23,8 +23,12 @@ import {
   LayoutAnimation,
   Easing,
 } from "react-native";
-import { getCachedTags } from "../core/services/audioTags/tagService";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { getCachedTags } from "../../../core/services/audioTags/tagService";
+import {
+  useNavigation,
+  useFocusEffect,
+  useScrollToTop,
+} from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DraggableFlatList, {
   ScaleDecorator,
@@ -34,23 +38,23 @@ import Svg, { Path } from "react-native-svg";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import TrackPlayer from "@rntp/player";
-import Header from "./Header";
-import TopStatusGlass from "./TopStatusGlass";
-import { useTheme } from "../core/hooks/useTheme";
-import { useAudioPlayer } from "../core/hooks/useAudioPlayer";
-import { useMediaStore } from "../core/stores/mediaStore";
-import { usePlayerStore } from "../core/stores/playerStore";
-import { useMediaScanner } from "../core/hooks/useMediaScanner";
-import { useArtworkCache } from "../core/hooks/useArtworkCache";
-import { useId3Tags } from "../core/hooks/useId3Tags";
-import { showToast } from "../core/utils/toast";
-import { resolveDisplayArtist } from "../core/utils/cleanSiteName";
-import { resolveArtistName } from "../core/utils/resolveArtist";
-import { UserPlaylistIcon } from "../icons/Icons";
-import { REMOTE_ALBUMS } from "../core/services/api/remoteAlbums";
+import Header from "../../Header";
+import TopStatusGlass from "../../TopStatusGlass";
+import { useTheme } from "../../../core/hooks/useTheme";
+import { useAudioPlayer } from "../../../core/hooks/useAudioPlayer";
+import { useMediaStore } from "../../../core/stores/mediaStore";
+import { usePlayerStore } from "../../../core/stores/playerStore";
+import { useMediaScanner } from "../../../core/hooks/useMediaScanner";
+import { useArtworkCache } from "../../../core/hooks/useArtworkCache";
+import { useId3Tags } from "../../../core/hooks/useId3Tags";
+import { showToast } from "../../../core/utils/toast";
+import { resolveDisplayArtist } from "../../../core/utils/cleanSiteName";
+import { resolveArtistName } from "../../../core/utils/resolveArtist";
+import { UserPlaylistIcon } from "../../../icons/Icons";
+import { REMOTE_ALBUMS } from "../../../core/services/api/remoteAlbums";
 const FONT = "sans-serif";
 
-// ✅ Stable empty references — prevents Zustand selector loops
+// âœ… Stable empty references â€” prevents Zustand selector loops
 const EMPTY_SONGS: any[] = [];
 const EMPTY_FAVS: Record<string, boolean> = {};
 
@@ -65,7 +69,7 @@ const PLAYLIST_PREVIEW_LIMIT = 4;
 const MIN_LOADER_VISIBLE_MS = 120;
 const TAG_WAIT_MS = 400;
 
-// ── Edit Categories animation config ───────────────────────────────
+// â”€â”€ Edit Categories animation config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const EDIT_ENTER_MS = 380;
 const EDIT_EXIT_MS = 280;
 const EDIT_STAGGER_MS = 70;
@@ -79,7 +83,7 @@ const LibraryIcon = ({
   size?: number;
 }) => (
   <Image
-    source={require("../../assets/icons/library.png")}
+    source={require("../../../../assets/icons/library.png")}
     style={{ width: size, height: size, tintColor: color }}
     resizeMode="contain"
     fadeDuration={0}
@@ -122,7 +126,7 @@ const AlbumsSvgIcon = ({
   </Svg>
 );
 
-// 🟢 NEW: Custom Circular Loader to replace the old horizontal one
+// ðŸŸ¢ NEW: Custom Circular Loader to replace the old horizontal one
 const LibrarySpinner = () => {
   const rotate = useRef(new Animated.Value(0)).current;
 
@@ -171,7 +175,7 @@ const DEFAULT_COLORS = {
   textMuted: "#71717a",
   iconsColour: "#f92c47",
 };
-// Theme-aware icon colour — dark red in dark mode, brighter red in light mode
+// Theme-aware icon colour â€” dark red in dark mode, brighter red in light mode
 const getIconColour = (COLORS: any): string => {
   const isDark =
     COLORS.mode === "dark" ||
@@ -189,11 +193,11 @@ const BORDER_RADIUS = { sm: 6, md: 10, lg: 16, md_plus: 12 };
 
 const { width: SCREEN_W } = Dimensions.get("window");
 
-const PLAYLIST_ICON = require("../../assets/icons/createplaylisticona.png");
-const SONG_ICON = require("../../assets/icons/song.png");
-const MUSIC_DEFAULT_PNG = require("../../assets/images/musicdefault.png");
-const MUSIC_VIDEO_ICON = require("../../assets/images/MusicVideo.png");
-const FAVOURITE_HERO = require("../../assets/images/favouritepageimage.png");
+const PLAYLIST_ICON = require("../../../../assets/icons/createplaylisticona.png");
+const SONG_ICON = require("../../../../assets/icons/song.png");
+const MUSIC_DEFAULT_PNG = require("../../../../assets/images/musicdefault.png");
+const MUSIC_VIDEO_ICON = require("../../../../assets/images/MusicVideo.png");
+const FAVOURITE_HERO = require("../../../../assets/images/favouritepageimage.png");
 
 const STORAGE_LIBRARY_ORDER = "library_order";
 const STORAGE_LIBRARY_VISIBLE = "library_visible";
@@ -266,7 +270,7 @@ const DefaultSongArt = React.memo(function DefaultSongArt({
   );
 });
 
- 
+
 const persistArtwork = async (tempUri: string): Promise<string> => {
   try {
     const dir = `${FileSystem.documentDirectory}playlist_artwork/`;
@@ -323,13 +327,13 @@ type UserPlaylist = {
 
 type MergedItem =
   | {
-      kind: "song"; // one card per album
-      key: string;
-      ts: number;
-      song: any; // the song used for artwork / long-press menu
-      songs: any[];
-      albumName: string;
-    }
+    kind: "song"; // one card per album
+    key: string;
+    ts: number;
+    song: any; // the song used for artwork / long-press menu
+    songs: any[];
+    albumName: string;
+  }
   | { kind: "playlist"; key: string; ts: number; playlist: UserPlaylist }
   | { kind: "fav"; key: string; ts: number };
 
@@ -455,7 +459,7 @@ const cleanAlbumName = (raw?: string | null, fallback = ""): string => {
       /\b[a-z0-9-]+\.(?:com|net|org|in|co|se|pk|info|me|cc|xyz|live|fm|io|app|tv|club|site|online)\b/gi,
       " ",
     )
-    .replace(/[\s_\-–—|:@~•·]+/g, " ")
+    .replace(/[\s_\-\u2013\u2014\u2022\u00B7|:@~]+/g, " ")
     .trim();
   return s || fallback;
 };
@@ -478,12 +482,12 @@ export default function LibraryScreen() {
           : {};
   const COLORS = { ...DEFAULT_COLORS, ...base };
 
-  // ✅ Theme-aware icon colour — brighter red in light mode so the
+  // âœ… Theme-aware icon colour â€” brighter red in light mode so the
   //    category icons don't look dark/dull on a light background.
   const ICON_COLOUR = getIconColour(COLORS);
   const styles = createStyles(COLORS, ICON_COLOUR);
 
-  // ✅ Stable store selectors — never pass inline [] or {} (loop guard)
+  // âœ… Stable store selectors â€” never pass inline [] or {} (loop guard)
   const songs = useMediaStore((s: any) => s.songs ?? EMPTY_SONGS);
   const favorites: Record<string, boolean> = useMediaStore(
     (s: any) => s.favoritesSong ?? EMPTY_FAVS,
@@ -491,43 +495,82 @@ export default function LibraryScreen() {
   const { scanAll } = useMediaScanner() as any;
   const { artworkMap } = useArtworkCache(songs);
   const { tagData } = useId3Tags(songs);
-const getSongArtist = useCallback(
-  (song: any): string => {
-    const id = song?.id || song?._id;
-    const tags: any = (tagData as any)?.[id] ?? getCachedTags(id) ?? {};
+  const getSongArtist = useCallback(
+    (song: any): string => {
+      const id = song?.id || song?._id;
+      const tags: any = (tagData as any)?.[id] ?? getCachedTags(id) ?? {};
 
-    // catalog (remote songs)
-    const catalogAlbum = REMOTE_ALBUMS.find((a) =>
-      a.songs.some(
+      // catalog (remote songs)
+      const catalogAlbum = REMOTE_ALBUMS.find((a) =>
+        a.songs.some(
+          (r) => String(r.id) === String(id) || String(r.numericId) === String(id),
+        ),
+      );
+      const catalogSong: any = catalogAlbum?.songs.find(
         (r) => String(r.id) === String(id) || String(r.numericId) === String(id),
-      ),
-    );
-    const catalogSong: any = catalogAlbum?.songs.find(
-      (r) => String(r.id) === String(id) || String(r.numericId) === String(id),
-    );
+      );
 
-    // other songs from the same album that have an album artist
-    const albumName = String(tags.album ?? song?.album ?? "")
-      .trim()
-      .toLowerCase();
-    const siblingAlbumArtist = albumName
-      ? songs.find(
+      // other songs from the same album that have an album artist
+      const albumName = String(tags.album ?? song?.album ?? "")
+        .trim()
+        .toLowerCase();
+      const siblingAlbumArtist = albumName
+        ? songs.find(
           (s: any) =>
             String(s.album ?? "").trim().toLowerCase() === albumName &&
             (s.albumArtist || s.artist),
         )
-      : undefined;
+        : undefined;
 
-    return resolveArtistName({
-      taggedAlbumArtist: tags.albumArtist ?? song?.albumArtist,
-      storeAlbumArtist: siblingAlbumArtist?.albumArtist,
-      catalogAlbumArtist: catalogAlbum?.artist,
-      taggedArtist: tags.artist,
-      storeArtist: song?.artist ?? catalogSong?.artist,
-    });
-  },
-  [tagData, songs],
-);
+      return resolveArtistName({
+        taggedAlbumArtist: tags.albumArtist ?? song?.albumArtist,
+        storeAlbumArtist: siblingAlbumArtist?.albumArtist,
+        catalogAlbumArtist: catalogAlbum?.artist,
+        taggedArtist: tags.artist,
+        storeArtist: song?.artist ?? catalogSong?.artist,
+      });
+    },
+    [tagData, songs],
+  );
+  const albumOf = useCallback(
+    (s: any): string => {
+      const id = s.id || s._id;
+      const isLocal = /^(file:|content:|\/)/i.test(String(s.uri ?? s.path ?? ""));
+      // online songs: use the catalog's album name so they group reliably
+      const catalogName = isLocal
+        ? undefined
+        : REMOTE_ALBUMS.find((a) =>
+          a.songs.some(
+            (r) =>
+              String(r.id) === String(id) ||
+              String(r.numericId) === String(id),
+          ),
+        )?.name;
+      const raw =
+        catalogName ??
+        (tagData as any)?.[id]?.album ??
+        getCachedTags(id)?.album ??
+        (typeof s.album === "string" ? s.album : undefined);
+      return cleanAlbumName(raw, UNKNOWN_ALBUM);
+    },
+    [tagData],
+  );
+
+  // every song id that belongs to the same album as `song`
+  const albumIdsOf = useCallback(
+    (song: any): string[] => {
+      const id = song?.id || song?._id;
+      const name = albumOf(song);
+      if (name === UNKNOWN_ALBUM) return id ? [id] : [];
+      const key = name.toLowerCase();
+      return songs
+        .filter((x: any) => albumOf(x).toLowerCase() === key)
+        .map((x: any) => x.id || x._id)
+        .filter(Boolean);
+    },
+    [songs, albumOf],
+  );
+
   const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
 
   const [playlistTitle, setPlaylistTitle] = useState("");
@@ -588,7 +631,8 @@ const getSongArtist = useCallback(
       }),
     [scrollY],
   );
-
+  const scrollRef = useRef<any>(null);
+  useScrollToTop(scrollRef);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -843,16 +887,19 @@ const getSongArtist = useCallback(
     setIsEditingPins(true);
   }, [isEditing, pinnedSongIds, userPlaylists]);
 
-  const removePinnedSongInEdit = useCallback((song: any) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    const id = song.id || song._id;
-    if (!id) return;
-    setEditPinnedSongIds((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
-  }, []);
+  const removePinnedSongInEdit = useCallback(
+    (song: any) => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      const ids = albumIdsOf(song);
+      if (ids.length === 0) return;
+      setEditPinnedSongIds((prev) => {
+        const next = { ...prev };
+        ids.forEach((id) => delete next[id]);
+        return next;
+      });
+    },
+    [albumIdsOf],
+  );
 
   const removePinnedPlaylistInEdit = useCallback((pl: any) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -863,7 +910,7 @@ const getSongArtist = useCallback(
       return next;
     });
   }, []);
- 
+
   const savePins = useCallback(async () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
 
@@ -1059,7 +1106,7 @@ const getSongArtist = useCallback(
         />
       );
     }
-    return <Text style={{ fontSize: 18 }}>📁</Text>;
+    return <Text style={{ fontSize: 18 }}>{"\uD83D\uDCC1"}</Text>;
   };
   const renderEditRow = ({ item, drag, isActive, getIndex }: any) => {
     const checked = visibleMap[item.id] !== false;
@@ -1089,7 +1136,7 @@ const getSongArtist = useCallback(
               <View
                 style={[styles.checkbox, checked && styles.checkboxChecked]}
               >
-                {checked && <Text style={styles.checkmark}>✓</Text>}
+                {checked && <Text style={styles.checkmark}>{"\u2713"}</Text>}
               </View>
             </TouchableOpacity>
 
@@ -1131,43 +1178,61 @@ const getSongArtist = useCallback(
     [userPlaylists],
   );
 
-  const pinnedSongs = useMemo(() => {
-    return songs.filter((s: any) => pinnedSongIds[s.id || s._id]);
-  }, [songs, pinnedSongIds]);
+  // one card per album, even if several of its songs are pinned
+  const dedupeByAlbum = useCallback(
+    (list: any[]) => {
+      const seen = new Set<string>();
+      return list.filter((s: any) => {
+        const name = albumOf(s);
+        const key =
+          name === UNKNOWN_ALBUM
+            ? `song_${s.id || s._id}`
+            : `album_${name.toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    },
+    [albumOf],
+  );
+
+  const albumCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    songs.forEach((s: any) => {
+      const n = albumOf(s);
+      if (n === UNKNOWN_ALBUM) return;
+      const k = n.toLowerCase();
+      m.set(k, (m.get(k) ?? 0) + 1);
+    });
+    return m;
+  }, [songs, albumOf]);
+
+  // albums show their album name, single songs show the song title
+  const pinnedTitleOf = (s: any): string => {
+    const n = albumOf(s);
+    if (n !== UNKNOWN_ALBUM && (albumCounts.get(n.toLowerCase()) ?? 0) > 1) {
+      return n;
+    }
+    return s.title || "Unknown";
+  };
+
+  const pinnedSongs = useMemo(
+    () =>
+      dedupeByAlbum(songs.filter((s: any) => pinnedSongIds[s.id || s._id])),
+    [songs, pinnedSongIds, dedupeByAlbum],
+  );
   const hasAnyPins = pinnedSongs.length > 0 || pinnedPlaylists.length > 0;
   const displayPinnedSongs = useMemo(() => {
     if (!isEditingPins) return pinnedSongs;
-    return songs.filter((s: any) => editPinnedSongIds[s.id || s._id]);
-  }, [isEditingPins, pinnedSongs, songs, editPinnedSongIds]);
+    return dedupeByAlbum(
+      songs.filter((s: any) => editPinnedSongIds[s.id || s._id]),
+    );
+  }, [isEditingPins, pinnedSongs, songs, editPinnedSongIds, dedupeByAlbum]);
 
   const displayPinnedPlaylists = useMemo(() => {
     if (!isEditingPins) return pinnedPlaylists;
     return userPlaylists.filter((p) => editPinnedPlaylistIds[p.id]);
   }, [isEditingPins, pinnedPlaylists, userPlaylists, editPinnedPlaylistIds]);
-
-  const albumOf = useCallback(
-    (s: any): string => {
-      const id = s.id || s._id;
-      const isLocal = /^(file:|content:|\/)/i.test(String(s.uri ?? s.path ?? ""));
-      // online songs: use the catalog's album name so they group reliably
-      const catalogName = isLocal
-        ? undefined
-        : REMOTE_ALBUMS.find((a) =>
-            a.songs.some(
-              (r) =>
-                String(r.id) === String(id) ||
-                String(r.numericId) === String(id),
-            ),
-          )?.name;
-      const raw =
-        catalogName ??
-        (tagData as any)?.[id]?.album ??
-        getCachedTags(id)?.album ??
-        (typeof s.album === "string" ? s.album : undefined);
-      return cleanAlbumName(raw, UNKNOWN_ALBUM);
-    },
-    [tagData],
-  );
 
   const navigateToAlbum = useCallback(
     (song: any) => {
@@ -1178,9 +1243,9 @@ const getSongArtist = useCallback(
       const songIds = isUnknown
         ? [song.id || song._id]
         : songs
-            .filter((s: any) => albumOf(s).toLowerCase() === target)
-            .map((s: any) => s.id || s._id)
-            .filter(Boolean);
+          .filter((s: any) => albumOf(s).toLowerCase() === target)
+          .map((s: any) => s.id || s._id)
+          .filter(Boolean);
 
       nav.navigate("AlbumDetails", {
         albumName,
@@ -1227,9 +1292,9 @@ const getSongArtist = useCallback(
                     isEditingPins
                       ? undefined
                       : () => {
-                          setContextSong({ ...s, artwork: art });
-                          setSheetVisible(true);
-                        }
+                        setContextSong({ ...s, artwork: art });
+                        setSheetVisible(true);
+                      }
                   }
                   delayLongPress={350}
                 >
@@ -1262,7 +1327,7 @@ const getSongArtist = useCallback(
                         style={[styles.pinnedName, { width: layoutSize }]}
                         numberOfLines={1}
                       >
-                        {s.title || "Unknown"}
+                        {pinnedTitleOf(s)}
                       </Text>
                     </View>
                   </AnimatedPinnedArt>
@@ -1274,7 +1339,7 @@ const getSongArtist = useCallback(
                       hitSlop={10}
                       activeOpacity={0.8}
                     >
-                      <Text style={styles.minusBadgeText}>−</Text>
+                      <Text style={styles.minusBadgeText}>{"\u2212"}</Text>
                     </TouchableOpacity>
                   )}
                 </TouchableOpacity>
@@ -1294,9 +1359,9 @@ const getSongArtist = useCallback(
                   isEditingPins
                     ? undefined
                     : () => {
-                        setContextPlaylist(pl);
-                        setPlaylistSheetVisible(true);
-                      }
+                      setContextPlaylist(pl);
+                      setPlaylistSheetVisible(true);
+                    }
                 }
                 delayLongPress={350}
               >
@@ -1344,7 +1409,7 @@ const getSongArtist = useCallback(
                     hitSlop={10}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.minusBadgeText}>−</Text>
+                    <Text style={styles.minusBadgeText}>{"\u2212"}</Text>
                   </TouchableOpacity>
                 )}
               </TouchableOpacity>
@@ -1426,19 +1491,21 @@ const getSongArtist = useCallback(
     if (!contextSong) return;
     const id = contextSong.id || contextSong._id;
     if (!id) return;
+    const ids = albumIdsOf(contextSong);
+    const wasPinned = ids.some((x) => pinnedSongIds[x]);
     const next = { ...pinnedSongIds };
-    if (next[id]) delete next[id];
+    if (wasPinned) ids.forEach((x) => delete next[x]);
     else next[id] = true;
     setPinnedSongIds(next);
     try {
       await AsyncStorage.setItem(STORAGE_PINNED_SONGS, JSON.stringify(next));
-      showToast(next[id] ? "Pinned to Library" : "Unpinned");
+      showToast(wasPinned ? "Unpinned" : "Pinned to Library");
     } catch (e) {
       console.warn("[Library] save pinned failed:", e);
     }
     setSheetVisible(false);
     setContextSong(null);
-  }, [contextSong, pinnedSongIds]);
+  }, [contextSong, pinnedSongIds, albumIdsOf]);
 
   const handleFavouriteToggle = useCallback(() => {
     if (!contextSong) return;
@@ -1493,7 +1560,7 @@ const getSongArtist = useCallback(
         try {
           audio.stop?.();
           audio.pause?.();
-        } catch {}
+        } catch { }
       }
 
       try {
@@ -1501,13 +1568,13 @@ const getSongArtist = useCallback(
         if (ps?.currentTrack && String(ps.currentTrack.id) === String(id)) {
           try {
             await TrackPlayer.stop();
-          } catch (e) {}
+          } catch (e) { }
           try {
             await (TrackPlayer as any).removeUpcomingTracks?.();
-          } catch {}
+          } catch { }
           try {
             await audio?.pause?.();
-          } catch (e) {}
+          } catch (e) { }
           if (typeof ps.setCurrentTrack === "function")
             ps.setCurrentTrack(null);
           if (typeof ps.setIsPlaying === "function") ps.setIsPlaying(false);
@@ -1518,7 +1585,7 @@ const getSongArtist = useCallback(
           );
           if (typeof ps.setQueue === "function") ps.setQueue(newQueue);
         }
-      } catch (e) {}
+      } catch (e) { }
 
       const store = useMediaStore.getState() as any;
       const nextSongs = (store.songs || []).filter(
@@ -1549,7 +1616,7 @@ const getSongArtist = useCallback(
             await loadUserPlaylists();
           }
         }
-      } catch (e) {}
+      } catch (e) { }
 
       if (pinnedSongIds[id]) {
         const next = { ...pinnedSongIds };
@@ -1560,7 +1627,7 @@ const getSongArtist = useCallback(
             STORAGE_PINNED_SONGS,
             JSON.stringify(next),
           );
-        } catch {}
+        } catch { }
       }
 
       showToast("Song deleted");
@@ -1753,7 +1820,7 @@ const getSongArtist = useCallback(
     const artwork =
       (song as any).artwork ?? (song as any).artworkUri ?? artworkMap[songId];
 
-const artist = getSongArtist(song);
+    const artist = getSongArtist(song);
 
     return (
       <TouchableOpacity
@@ -1810,7 +1877,7 @@ const artist = getSongArtist(song);
                   fontWeight: "800",
                 }}
               >
-                ▶
+                {"\u25B6"}
               </Text>
             </View>
           )}
@@ -1860,7 +1927,8 @@ const artist = getSongArtist(song);
   const showLoading = !bootMinDone || (songs.length === 0 && scanning);
 
   const contextSongId = contextSong?.id || contextSong?._id;
-  const isPinned = !!(contextSongId && pinnedSongIds[contextSongId]);
+  const isPinned =
+    !!contextSong && albumIdsOf(contextSong).some((x) => pinnedSongIds[x]);
   const isFav = !!(contextSongId && favorites[contextSongId]);
   const contextArtwork =
     (contextSong as any)?.artwork ??
@@ -1881,6 +1949,7 @@ const artist = getSongArtist(song);
         onDonePress={isEditing ? handleDonePress : savePins}
       />
       <Animated.ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.content,
           { paddingTop: HEADER_SPACER + insets.top },
@@ -1935,7 +2004,7 @@ const artist = getSongArtist(song);
         <View style={{ height: 180 }} />
       </Animated.ScrollView>
 
-      {/* 🟢 NEW: Custom Circular Loader replacing the old HorizontalLoader */}
+      {/* ðŸŸ¢ NEW: Custom Circular Loader replacing the old HorizontalLoader */}
       {showLoading && (
         <View pointerEvents="none" style={styles.loaderOverlay}>
           <LibrarySpinner />
@@ -1968,7 +2037,7 @@ const artist = getSongArtist(song);
                     {contextSong.title || "Unknown"}
                   </Text>
                   <Text numberOfLines={1} style={styles.songHeaderArtist}>
-    {getSongArtist(contextSong)}
+                    {getSongArtist(contextSong)}
                   </Text>
                 </View>
               </View>
@@ -2174,7 +2243,7 @@ const artist = getSongArtist(song);
                 onPress={() => setShowCreatePlaylist(false)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Text style={styles.crossIcon}>✕</Text>
+                <Text style={styles.crossIcon}>{"\u2715"}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -2185,7 +2254,7 @@ const artist = getSongArtist(song);
                 {creating ? (
                   <ActivityIndicator color={COLORS.text} size="small" />
                 ) : (
-                  <Text style={styles.checkIcon}>✓</Text>
+                  <Text style={styles.checkIcon}>{"\u2713"}</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -2254,7 +2323,7 @@ const artist = getSongArtist(song);
                 onPress={handleRemoveCover}
               >
                 <Text style={[styles.imageOptionText, { color: "#E53935" }]}>
-                  ⌫ Remove image
+                  {"\u232B Remove image"}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -2363,7 +2432,7 @@ const createStyles = (COLORS: any, ICON_COLOUR?: string) => {
       fontFamily: FONT,
     },
 
-    // 🟢 CHANGED: Loader overlay is now a simple full-screen flexbox
+    // ðŸŸ¢ CHANGED: Loader overlay is now a simple full-screen flexbox
     loaderOverlay: {
       position: "absolute",
       top: 0,
