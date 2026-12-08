@@ -1,0 +1,93 @@
+/* ============================================================
+   AUTO-THEMING GLASS CARD
+   Use:  <div class="card">…</div>
+   No width, no height — content + parent decide the size.
+   Background transparency + blur + border + shadow only.
+   Colours flip via [data-theme] or prefers-color-scheme.
+
+   Values mirror GlassSettings in src/hooks/useTheme.ts:
+     DARK_GLASS  → tintColor 28,  tintOpacity 0.6,
+                   frostBlur 16,  distortionStrength 40,
+                   shadowBlur 20, shadowSpread 0, blurTint "dark"
+     LIGHT_GLASS → tintColor 255, tintOpacity 0.7,
+                   frostBlur 16,  distortionStrength 40,
+                   shadowBlur 20, shadowSpread 0, blurTint "light"
+   ============================================================ */
+
+/* ── Theme tokens (default = dark, DARK_GLASS) ─────────── */
+:root {
+  /* tint layer: rgba(tintColor, tintColor, tintColor, tintOpacity) */
+  --card-bg:           rgba(28, 28, 28, 0.6);
+
+  /* border: 0.08 + (distortionStrength / 100) * 0.3 → 0.08 + 0.12 = 0.20 */
+  --card-border:       rgba(255, 255, 255, 0.2);
+
+  /* shadow: shadowBlur 20, shadowSpread 0, dark → rgba(0,0,0,0.35) */
+  --card-shadow:       rgba(0, 0, 0, 0.35);
+  --card-shadow-blur:  20px;
+  --card-shadow-y:     -8px;
+  --card-shadow-spread: 0px;
+
+  /* glass blur + saturation (frostBlur 16) */
+  --card-blur:         16px;
+  --card-saturate:     140%;
+}
+
+/* ── Light theme (LIGHT_GLASS) ─────────────────────────── */
+:root[data-theme="light"],
+[data-theme="light"] {
+  --card-bg:      rgba(255, 255, 255, 0.7);
+  /* border: 0.06 + (40 / 100) * 0.12 → 0.06 + 0.048 = 0.108 */
+  --card-border:  rgba(0, 0, 0, 0.108);
+  --card-shadow:  rgba(0, 0, 0, 0.18);
+}
+
+/* ── Follow OS when no explicit theme is set ───────────── */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --card-bg:      rgba(255, 255, 255, 0.7);
+    --card-border:  rgba(0, 0, 0, 0.108);
+    --card-shadow:  rgba(0, 0, 0, 0.18);
+  }
+}
+
+/* ============================================================
+   THE CARD
+   ============================================================ */
+.card {
+  /* only background transparency */
+  background-color: var(--card-bg);
+
+  /* shape + border */
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  overflow: hidden;
+
+  /* glass blur (frostBlur 16, saturate 140%) */
+  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(var(--card-saturate));
+  backdrop-filter:         blur(var(--card-blur)) saturate(var(--card-saturate));
+
+  /* shadow (shadowBlur 20, spread 0) */
+  box-shadow:
+    0 var(--card-shadow-y) var(--card-shadow-blur) var(--card-shadow-spread)
+      var(--card-shadow);
+
+  color: inherit;
+  transition: background-color 0.25s ease, border-color 0.25s ease,
+              box-shadow 0.25s ease;
+
+  /* ⚠️ NO width, NO max-width, NO height, NO min-height — nothing here */
+}
+
+/* Optional shape helpers — still no size */
+.card--pill { border-radius: 50px; }
+.card--sm   { border-radius: 10px; }
+.card--lg   { border-radius: 24px; }
+.card--flat { box-shadow: none; }
+
+/* Fallback when backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card { background-color: color-mix(in srgb, var(--card-bg) 70%, #000); }
+}
+
+
